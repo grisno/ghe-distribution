@@ -1,19 +1,40 @@
 {
-  "schema": 1,
+  "schema": 2,
   "source_repositories": {
     "server": "grisno/guacamole-server",
     "client": "grisno/guacamole-client"
   },
-  "branches": {
-    "staging/1.6.1": "ghe/staging/1.6.1",
-    "patch": "ghe/patch",
-    "main": "ghe/main",
-    "next": "ghe/next"
+  "channels": {
+    "official": {
+      "mode": "manifest",
+      "manifest": "release-manifest.json"
+    },
+    "staging": {
+      "mode": "branch",
+      "server": "ghe/staging/1.6.1",
+      "client": "ghe/staging/1.6.1"
+    },
+    "patch": {
+      "mode": "branch",
+      "server": "ghe/patch",
+      "client": "ghe/patch"
+    },
+    "develop": {
+      "mode": "branch",
+      "server": "ghe/main",
+      "client": "ghe/main"
+    },
+    "next": {
+      "mode": "branch",
+      "server": "ghe/next",
+      "client": "ghe/next"
+    }
   },
   "policy": {
     "build_from_ghe_branches_only": true,
     "release_requires_pinned_commit": true,
     "release_requires_pinned_tree": true,
-    "apache_direct_builds": false
+    "apache_direct_builds": false,
+    "manual_build_artifact_retention_days": 1
   }
 }
