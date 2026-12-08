@@ -1,0 +1,278 @@
+name: GHE build and release
+
+on:
+  push:
+    tags:
+      - 'ghe-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and qualify on Debian 13
+    runs-on: ubuntu-latest
+    container:
+      image: debian:13
+    permissions:
+      contents: read
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LC_ALL: C
+      LANG: C
+      PERL_HASH_SEED: '0'
+      PERL_PERTURB_KEYS: '0'
+    steps:
+      - name: Install build and test dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends \
+            ca-certificates git jq curl zstd unzip zip file \
+            build-essential pkg-config autoconf automake libtool-bin libcunit1-dev uuid-dev \
+            libcairo2-dev libpng-dev libpango1.0-dev libssh2-1-dev libssl-dev \
+            libvncserver-dev libtelnet-dev libwebsockets-dev libwebp-dev \
+            libvorbis-dev libogg-dev libpulse-dev libavcodec-dev libavformat-dev \
+            libavutil-dev libswscale-dev libjpeg62-turbo-dev \
+            freerdp3-dev libwinpr3-dev \
+            openjdk-21-jdk-headless maven firefox-esr
+
+      - name: Checkout distribution repository at triggering revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Validate release tag and source manifest
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          jq -e '
+            .schema == 1 and
+            (.release | type == "string" and startswith("ghe-")) and
+            (.target.os == "debian") and
+            (.target.os_version == "13") and
+            (.target.architecture == "amd64") and
+            (.server.repository == "grisno/guacamole-server") and
+            (.client.repository == "grisno/guacamole-client") and
+            (.server.branch | startswith("ghe/")) and
+            (.client.branch | startswith("ghe/")) and
+            (.server.commit | test("^[0-9a-f]{40}$")) and
+            (.client.commit | test("^[0-9a-f]{40}$")) and
+            (.server.tree | test("^[0-9a-f]{40}$")) and
+            (.client.tree | test("^[0-9a-f]{40}$"))
+          ' release-manifest.json >/dev/null
+          if [[ "${GITHUB_REF_TYPE}" == tag ]]; then
+            [[ "${GITHUB_REF_NAME}" == "$(jq -r .release release-manifest.json)" ]] || {
+              echo "Tag ${GITHUB_REF_NAME} does not match manifest release $(jq -r .release release-manifest.json)" >&2
+              exit 1
+            }
+          fi
+
+      - name: Resolve and verify pinned GHE sources
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p work/sources work/evidence
+          for component in server client; do
+            repo="$(jq -r ".${component}.repository" release-manifest.json)"
+            branch="$(jq -r ".${component}.branch" release-manifest.json)"
+            commit="$(jq -r ".${component}.commit" release-manifest.json)"
+            tree="$(jq -r ".${component}.tree" release-manifest.json)"
+            dst="work/sources/${component}"
+            git init -q "$dst"
+            git -C "$dst" remote add origin "https://github.com/${repo}.git"
+            git -C "$dst" fetch --no-tags --prune origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+            git -C "$dst" cat-file -e "${commit}^{commit}"
+            git -C "$dst" merge-base --is-ancestor "$commit" "origin/$branch"
+            git -C "$dst" checkout -q --detach "$commit"
+            git -C "$dst" fsck --strict
+            [[ ! -f "$dst/.gitmodules" ]] || { echo "Submodules are not allowed" >&2; exit 1; }
+            actual_tree="$(git -C "$dst" rev-parse 'HEAD^{tree}')"
+            [[ "$actual_tree" == "$tree" ]] || { echo "Tree mismatch for $component" >&2; exit 1; }
+            {
+              printf 'repository=%s\n' "$repo"
+              printf 'branch=%s\n' "$branch"
+              printf 'branch_head=%s\n' "$(git -C "$dst" rev-parse "origin/$branch")"
+              printf 'commit=%s\n' "$commit"
+              printf 'tree=%s\n' "$actual_tree"
+            } > "work/evidence/${component}-source.env"
+          done
+
+      - name: Build and test guacamole-client
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          client=work/sources/client
+          version="$(jq -r .target.guacamole_version release-manifest.json)"
+          java_home="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          export JAVA_HOME="$java_home"
+          export FIREFOX_BIN="$(command -v firefox-esr)"
+          { java -version; javac -version; javadoc --version; mvn -version; firefox-esr --version; } \
+            > work/evidence/client-toolchain.txt 2>&1
+          timeout --signal=TERM --kill-after=30s 2400s \
+            mvn -f "$client/pom.xml" -B -ntp -DskipTests=false package \
+            2>&1 | tee work/evidence/maven-client-build.log
+          [[ -z "$(git -C "$client" diff --name-only)" ]] || { echo 'Tracked client source changed during build' >&2; exit 1; }
+          mkdir -p work/stage-client/extensions work/stage-client/schema
+          war="$client/guacamole/target/guacamole-${version}.war"
+          [[ -f "$war" ]]
+          unzip -tqq "$war"
+          install -m 0644 "$war" work/stage-client/guacamole.war
+          while IFS= read -r -d '' jar; do
+            base="$(basename "$jar")"
+            case "$base" in *-sources.jar|*-javadoc.jar|*-tests.jar|original-*.jar) continue ;; esac
+            install -m 0644 "$jar" "work/stage-client/extensions/$base"
+          done < <(find "$client/extensions" -type f -path '*/target/*.jar' -print0 | sort -z)
+          if [[ -d "$client/extensions/guacamole-auth-jdbc/modules" ]]; then
+            cp -a "$client/extensions/guacamole-auth-jdbc/modules/." work/stage-client/schema/
+          fi
+          find work/stage-client -type f -print0 | sort -z | xargs -0 sha256sum > work/evidence/client-files.sha256
+
+      - name: Build and test guacamole-server
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          server=work/sources/server
+          mkdir -p work/stage-native
+          if pkg-config --exists freerdp3 freerdp-client3 winpr3; then
+            freerdp_major=3
+            freerdp_version="$(pkg-config --modversion freerdp3)"
+            cppflags='-Wno-error=deprecated-declarations'
+          elif pkg-config --exists freerdp2 freerdp-client2 winpr2; then
+            freerdp_major=2
+            freerdp_version="$(pkg-config --modversion freerdp2)"
+            cppflags=''
+          else
+            echo 'No supported FreeRDP development set found' >&2; exit 1
+          fi
+          {
+            printf 'freerdp_major=%s\nfreerdp_version=%s\ncppflags=%s\n' "$freerdp_major" "$freerdp_version" "$cppflags"
+            gcc --version | head -n1
+            make --version | head -n1
+          } > work/evidence/native-toolchain.txt
+          autoreconf -fi "$server" 2>&1 | tee work/evidence/autoreconf.log
+          (cd "$server" && CPPFLAGS="$cppflags" ./configure --prefix=/usr/local --with-systemd-dir=/etc/systemd/system) \
+            2>&1 | tee work/evidence/configure.log
+          CPPFLAGS="$cppflags" make -C "$server" -j"$(nproc)" 2>&1 | tee work/evidence/make.log
+          (ulimit -c 0; CPPFLAGS="$cppflags" timeout --signal=TERM --kill-after=15s 600s make -C "$server" -j1 check) \
+            2>&1 | tee work/evidence/make-check.log
+          CPPFLAGS="$cppflags" make -C "$server" DESTDIR="$PWD/work/stage-native" install \
+            2>&1 | tee work/evidence/make-install-stage.log
+          while IFS= read -r -d '' la; do
+            so="${la%.la}.so"
+            [[ -e "$so" ]] || { echo "Missing runtime sibling for $la" >&2; exit 1; }
+            printf '%s\t%s\n' "${la#work/stage-native}" "$(sha256sum "$la" | awk '{print $1}')" \
+              >> work/evidence/freerdp-libtool-archives-removed.tsv
+            rm -f -- "$la"
+          done < <(find work/stage-native/usr/lib -type f \( -path '*/freerdp2/libguac*.la' -o -path '*/freerdp3/libguac*.la' \) -print0 2>/dev/null | sort -z)
+          [[ -x work/stage-native/usr/local/sbin/guacd ]]
+          if [[ -f work/stage-native/etc/systemd/system/guacd.service ]]; then
+            cp work/stage-native/etc/systemd/system/guacd.service work/evidence/guacd.service.generated
+            rm -f work/stage-native/etc/systemd/system/guacd.service
+          fi
+          [[ -z "$(git -C "$server" diff --name-only)" ]] || { echo 'Tracked server source changed during build' >&2; exit 1; }
+          find work/stage-native -type f -print0 | sort -z | xargs -0 sha256sum > work/evidence/native-files.sha256
+          ldd work/stage-native/usr/local/sbin/guacd > work/evidence/ldd-guacd.txt 2>&1 || true
+
+      - name: Validate native staged path allowlist
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import os
+          stage=os.path.abspath('work/stage-native')
+          def allowed(p):
+              if p in ('/usr/local/sbin/guacd','/usr/local/bin/guacenc','/usr/local/bin/guaclog'): return True
+              if p.startswith('/usr/local/lib/libguac') and any(x in p for x in ('.so','.a','.la')): return True
+              if p.startswith('/usr/local/include/guacamole/'): return True
+              if p in ('/usr/local/share/man/man1/guacenc.1','/usr/local/share/man/man1/guaclog.1','/usr/local/share/man/man5/guacd.conf.5','/usr/local/share/man/man8/guacd.8'): return True
+              parts=p.split('/')
+              return len(parts)>=6 and parts[1]=='usr' and parts[2]=='lib' and parts[-2] in ('freerdp2','freerdp3') and parts[-1].startswith('libguac') and '.so' in parts[-1]
+          bad=[]
+          for root, dirs, files in os.walk(stage, followlinks=False):
+              for name in files + dirs:
+                  full=os.path.join(root,name)
+                  if os.path.isdir(full) and not os.path.islink(full): continue
+                  rel='/' + os.path.relpath(full,stage).replace(os.sep,'/')
+                  if not allowed(rel): bad.append(rel)
+          if bad:
+              raise SystemExit('Native staged paths outside allowlist:\n' + '\n'.join(sorted(bad)))
+          PY
+
+      - name: Capture build environment and package release
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cp release-manifest.json work/evidence/release-manifest.json
+          dpkg-query -W -f='${binary:Package}\t${Version}\n' | sort > work/evidence/debian-packages.txt
+          uname -a > work/evidence/uname.txt
+          cat /etc/os-release > work/evidence/os-release.txt
+          release="$(jq -r .release release-manifest.json)"
+          name="GHE-${release}-debian13-amd64"
+          root="dist/$name"
+          mkdir -p "$root/payload/client" "$root/provenance/evidence"
+          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner \
+            -C work/stage-native -cf - . | zstd -19 -T0 -q -o "$root/payload/native.tar.zst"
+          cp -a work/stage-client/. "$root/payload/client/"
+          cp release-manifest.json "$root/provenance/release-manifest.json"
+          cp -a work/evidence/. "$root/provenance/evidence/"
+          printf 'release=%s\ntarget=debian-13-amd64\nbuilder=grisno/ghe-distribution\n' "$release" > "$root/provenance/RELEASE.txt"
+          (cd "$root" && find payload provenance -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum --check --strict SHA256SUMS)
+          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner \
+            -C dist -cf - "$name" | zstd -19 -T0 -q -o "dist/${name}.tar.zst"
+          (cd dist && sha256sum "${name}.tar.zst" > "${name}.tar.zst.sha256")
+          printf 'ASSET=dist/%s.tar.zst\n' "$name" >> "$GITHUB_ENV"
+          printf 'CHECKSUM=dist/%s.tar.zst.sha256\n' "$name" >> "$GITHUB_ENV"
+
+      - name: Upload qualified release candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ghe-qualified-release
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.CHECKSUM }}
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish tagged GHE release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download qualified release
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ghe-qualified-release
+          path: dist
+
+      - name: Verify checksum before publication
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd dist
+          sha256sum --check --strict *.sha256
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-path: dist/*.tar.zst
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gh release create "${GITHUB_REF_NAME}" dist/*.tar.zst dist/*.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "GHE ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --verify-tag
