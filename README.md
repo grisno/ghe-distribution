@@ -47,7 +47,7 @@ A tag matching `ghe-*` triggers the release workflow. The tag must match the `re
 ## Security model
 
 - Build/test dependencies exist only in the ephemeral GitHub runner.
-- Native build uses Debian 13 and a non-root build account.
+- Build and tests run only inside an ephemeral Debian 13 CI container. Build-time root privileges are confined to that disposable container and never exist on the production Guacamole host.
 - JavaScript tests use Firefox ESR headless only in CI.
 - Native `make check` is serial, has core dumps disabled, and is time-bounded.
 - FreeRDP 3 keeps Guacamole's global `-Werror`; only `deprecated-declarations` is demoted from error to warning, matching the previously-qualified GHE build path.
