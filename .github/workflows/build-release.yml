@@ -54,10 +54,10 @@ jobs:
             libvorbis-dev libogg-dev libpulse-dev libavcodec-dev libavformat-dev \
             libavutil-dev libswscale-dev libjpeg62-turbo-dev \
             freerdp3-dev libwinpr3-dev \
-            openjdk-21-jdk-headless maven firefox-esr
+            openjdk-21-jdk-headless maven firefox-esr passwd util-linux
 
       - name: Checkout distribution repository at triggering revision
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 1
@@ -246,13 +246,58 @@ jobs:
           set -Eeuo pipefail
           client=work/sources/client
           java_home="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
-          export JAVA_HOME="$java_home"
-          export FIREFOX_BIN="$(command -v firefox-esr)"
-          { java -version; javac -version; javadoc --version; mvn -version; firefox-esr --version; } \
-            > work/evidence/client-toolchain.txt 2>&1
-          timeout --signal=TERM --kill-after=30s 2400s \
+          firefox_bin="$(command -v firefox-esr)"
+
+          # GitHub Actions mounts /github/home for the runner user (normally UID 1001),
+          # while container steps execute as root by default. Firefox refuses that
+          # root/non-root HOME combination. Build/test the client as the owner of
+          # /github/home instead of weakening Firefox's sandbox.
+          build_uid="$(stat -c '%u' /github/home)"
+          build_gid="$(stat -c '%g' /github/home)"
+
+          if ! getent group "$build_gid" >/dev/null; then
+            groupadd --gid "$build_gid" ghe-build
+          fi
+          if ! getent passwd "$build_uid" >/dev/null; then
+            build_group="$(getent group "$build_gid" | cut -d: -f1)"
+            useradd --uid "$build_uid" --gid "$build_group" \
+              --home-dir /github/home --no-create-home --shell /bin/bash ghe-build
+          fi
+
+          build_user="$(getent passwd "$build_uid" | cut -d: -f1)"
+          build_group="$(getent group "$build_gid" | cut -d: -f1)"
+          [[ -n "$build_user" && -n "$build_group" ]]
+
+          chown -R "$build_uid:$build_gid" "$client"
+          install -d -m 0755 -o "$build_uid" -g "$build_gid" /github/home/.m2
+
+          run_client() {
+            runuser -u "$build_user" -- env -i \
+              HOME=/github/home \
+              USER="$build_user" \
+              LOGNAME="$build_user" \
+              PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+              LC_ALL=C \
+              LANG=C \
+              TZ=UTC \
+              JAVA_HOME="$java_home" \
+              FIREFOX_BIN="$firefox_bin" \
+              "$@"
+          }
+
+          {
+            run_client java -version
+            run_client javac -version
+            run_client javadoc --version
+            run_client mvn -version
+            run_client firefox-esr --version
+            printf 'build_user=%s\nbuild_uid=%s\nbuild_gid=%s\n' "$build_user" "$build_uid" "$build_gid"
+          } > work/evidence/client-toolchain.txt 2>&1
+
+          run_client timeout --signal=TERM --kill-after=30s 2400s \
             mvn -f "$client/pom.xml" -B -ntp -DskipTests=false package \
             2>&1 | tee work/evidence/maven-client-build.log
+
           [[ -z "$(git -C "$client" diff --name-only)" ]] || {
             echo 'Tracked client source changed during build' >&2
             exit 1
@@ -399,7 +444,7 @@ jobs:
 
       - name: Upload temporary manual build
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ghe-${{ inputs.channel }}-${{ github.run_id }}
           path: |
@@ -410,7 +455,7 @@ jobs:
 
       - name: Upload qualified tagged release candidate
         if: github.ref_type == 'tag'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ghe-qualified-release
           path: |
@@ -430,7 +475,7 @@ jobs:
       attestations: write
     steps:
       - name: Download qualified release
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ghe-qualified-release
           path: dist
@@ -443,7 +488,7 @@ jobs:
           sha256sum --check --strict *.sha256
 
       - name: Generate build provenance attestation
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: dist/*.tar.zst
 
