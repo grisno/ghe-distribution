@@ -17,6 +17,8 @@ python3 -m unittest discover -s qualification -p 'test_*.py' -v
 python3 qualification/build_report.py --work work --out work/evidence/qualification-l1.json
 ```
 
+Git identity checks run as the actual checkout owner (including the non-root client checkout); Git ownership protection is not disabled. Regression tests exercise a real ownership change when run as root in the Debian container. Individual failed controls are printed to the CI log as well as recorded in JSON.
+
 The report only declares PASS for baseline L1. Release status is always NOT_QUALIFIED. The other controls remain PENDING until implemented, with no synthetic approval. No feature candidate or differential comparison is claimed by this increment.
 
 ## Subsequent work

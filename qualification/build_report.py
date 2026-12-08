@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import os
+import pwd
 import re
 import subprocess
 from pathlib import Path
@@ -26,8 +28,22 @@ def evidence(path, root):
             "sha256": hashlib.sha256(data).hexdigest()}
 
 def git(path, *args):
-    return subprocess.check_output(["git", "-C", str(path), *args],
-                                   text=True, timeout=30).strip()
+    # The client build runs as the workspace owner. Inspect its checkout
+    # under that same UID instead of disabling Git's ownership protection.
+    require(path.is_dir() and not path.is_symlink(), "Invalid checkout: " + str(path))
+    path = path.resolve()
+    metadata = path / ".git"
+    require(metadata.is_dir() and not metadata.is_symlink(), "Invalid Git metadata: " + str(path))
+    uid = path.stat().st_uid
+    require(metadata.stat().st_uid == uid, "Checkout and .git owner mismatch: " + str(path))
+    command = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", str(path), *args]
+    if uid != os.geteuid():
+        require(os.geteuid() == 0, "Cannot inspect checkout as its owner: " + str(path))
+        command = ["runuser", "-u", pwd.getpwuid(uid).pw_name, "--", *command]
+    env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
+           "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+    return subprocess.check_output(command, text=True, timeout=30, env=env,
+                                   stderr=subprocess.STDOUT).strip()
 
 def source_identity(work, reference):
     manifest = load(work / "effective-manifest.json")
@@ -111,6 +127,11 @@ def main():
     with args.out.open("x", encoding="utf-8") as output:
         json.dump(result, output, indent=2, sort_keys=True)
         output.write("\n")
+    for control in IMPLEMENTED:
+        item = result["results"][control]
+        print(control + ": " + item["status"])
+        if item["status"] == "FAIL":
+            print("  " + item.get("reason", "No reason recorded"))
     print("Baseline L1:", result["status"], "| Release:", result["release_status"])
     return 0 if result["status"] == "PASS" else 1
 
