@@ -81,7 +81,28 @@ jobs:
         run: |
           set -Eeuo pipefail
           python3 -m coverage erase
-          python3 -m coverage run --branch --include='qualification/build_report.py,qualification/coverage_gate.py,qualification/evidence/*.py' -m unittest discover -s qualification -p 'test_*.py' -v
+          COVERAGE_INCLUDE='qualification/build_report.py,qualification/coverage_gate.py,qualification/evidence/*.py'
+          python3 -m coverage run --parallel-mode --branch --include="$COVERAGE_INCLUDE" -m unittest discover -s qualification -p 'test_*.py' -v
+
+          run_expected_coverage_failure() {
+            set +e
+            python3 -m coverage run --parallel-mode --branch --include="$COVERAGE_INCLUDE" "$@" >/dev/null 2>&1
+            rc=$?
+            set -e
+            [[ "$rc" -eq 1 ]] || {
+              echo "Expected instrumented CLI failure returned $rc: $*" >&2
+              exit 1
+            }
+          }
+
+          run_expected_coverage_failure -m qualification.evidence.collector \
+            --repo /nonexistent --work /nonexistent --out /tmp/ghe-cov-collector
+          run_expected_coverage_failure -m qualification.evidence.integrity verify \
+            /nonexistent /tmp/ghe-cov-manifest --expected-context /tmp/ghe-cov-context
+          run_expected_coverage_failure -m qualification.evidence.verify_ci \
+            --repo /nonexistent --source /nonexistent
+
+          python3 -m coverage combine
           mkdir -p qualification-coverage
           python3 -m coverage json -o qualification-coverage/coverage.json
           python3 -m coverage report --fail-under=100
