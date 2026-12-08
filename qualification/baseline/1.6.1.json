@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "version": "1.6.1",
+  "upstream_ref": "staging/1.6.1",
+  "target": {
+    "guacamole_version": "1.6.1",
+    "os": "debian",
+    "os_version": "13",
+    "architecture": "amd64"
+  },
+  "server": {
+    "repository": "grisno/guacamole-server",
+    "branch": "ghe/staging/1.6.1",
+    "commit": "59fa92bfc8bd6df4f0392fe99dfc78b0a0457cc7",
+    "tree": "d2d9ae6db2e56f927614d3f6b5a3c158d354cb1b",
+    "upstream": "apache/guacamole-server"
+  },
+  "client": {
+    "repository": "grisno/guacamole-client",
+    "branch": "ghe/staging/1.6.1",
+    "commit": "84a1acea9f99f849d7e6ad95a3218d385b36c55a",
+    "tree": "68e05aa1e0665b89045e0fc2f3960c1ae5162409",
+    "upstream": "apache/guacamole-client"
+  }
+}

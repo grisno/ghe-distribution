@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "controls": [
+    {
+      "id": "QUAL-001",
+      "title": "Source identity",
+      "legacy": [
+        "upstream_provenance",
+        "source_integrity"
+      ]
+    },
+    {
+      "id": "QUAL-002",
+      "title": "Build validation",
+      "legacy": [
+        "native_build_reference",
+        "native_build_candidate"
+      ]
+    },
+    {
+      "id": "QUAL-003",
+      "title": "Native unit tests",
+      "legacy": [
+        "upstream_tests"
+      ]
+    },
+    {
+      "id": "QUAL-004",
+      "title": "Differential testing",
+      "legacy": [
+        "protocol_utf8"
+      ]
+    },
+    {
+      "id": "QUAL-005",
+      "title": "Memory safety",
+      "legacy": [
+        "memory_safety",
+        "credential_cleanup"
+      ]
+    },
+    {
+      "id": "QUAL-006",
+      "title": "ABI compatibility",
+      "legacy": [
+        "abi_elf"
+      ]
+    },
+    {
+      "id": "QUAL-007",
+      "title": "API compatibility",
+      "legacy": [
+        "abi_elf"
+      ]
+    },
+    {
+      "id": "QUAL-008",
+      "title": "ELF hardening",
+      "legacy": [
+        "abi_elf"
+      ]
+    },
+    {
+      "id": "QUAL-009",
+      "title": "Functional regression",
+      "legacy": [
+        "war_login_mfa",
+        "recordings",
+        "performance"
+      ]
+    },
+    {
+      "id": "QUAL-010",
+      "title": "Protocol integration",
+      "legacy": [
+        "rdp",
+        "ssh",
+        "vnc",
+        "telnet",
+        "kubernetes",
+        "tls_matrix"
+      ]
+    },
+    {
+      "id": "QUAL-011",
+      "title": "Runtime validation",
+      "legacy": [
+        "systemd_live",
+        "resource_load",
+        "rollback"
+      ]
+    },
+    {
+      "id": "QUAL-012",
+      "title": "Artifact integrity",
+      "legacy": [
+        "artifact_integrity"
+      ]
+    },
+    {
+      "id": "QUAL-013",
+      "title": "Dependency validation",
+      "legacy": []
+    },
+    {
+      "id": "QUAL-014",
+      "title": "Release gate",
+      "legacy": [
+        "independent_review"
+      ]
+    }
+  ],
+  "profiles": {
+    "baseline_l1": {
+      "required": [
+        "QUAL-001",
+        "QUAL-002",
+        "QUAL-003"
+      ],
+      "scope": "Pinned unmodified baseline only; no release approval"
+    },
+    "feature_l2": {
+      "required": [
+        "QUAL-001",
+        "QUAL-002",
+        "QUAL-003",
+        "QUAL-004",
+        "QUAL-005",
+        "QUAL-006",
+        "QUAL-007",
+        "QUAL-008",
+        "QUAL-009",
+        "QUAL-010"
+      ],
+      "scope": "Reserved; incomplete"
+    },
+    "extended_l3": {
+      "required": [
+        "QUAL-001",
+        "QUAL-002",
+        "QUAL-003",
+        "QUAL-004",
+        "QUAL-005",
+        "QUAL-006",
+        "QUAL-007",
+        "QUAL-008",
+        "QUAL-009",
+        "QUAL-010",
+        "QUAL-011",
+        "QUAL-012",
+        "QUAL-013"
+      ],
+      "scope": "Reserved; incomplete"
+    },
+    "release_l4": {
+      "required": [
+        "QUAL-001",
+        "QUAL-002",
+        "QUAL-003",
+        "QUAL-004",
+        "QUAL-005",
+        "QUAL-006",
+        "QUAL-007",
+        "QUAL-008",
+        "QUAL-009",
+        "QUAL-010",
+        "QUAL-011",
+        "QUAL-012",
+        "QUAL-013",
+        "QUAL-014"
+      ],
+      "scope": "Production qualification; incomplete"
+    }
+  }
+}

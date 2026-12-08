@@ -1,0 +1,25 @@
+name: GHE qualification framework
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'qualification/**'
+      - '.github/workflows/qualification.yml'
+      - '.github/workflows/build-release.yml'
+      - 'release-manifest.json'
+permissions:
+  contents: read
+jobs:
+  framework-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s qualification -p 'test_*.py' -v
+  baseline-build:
+    needs: framework-tests
+    uses: ./.github/workflows/build-release.yml
+    permissions:
+      contents: read

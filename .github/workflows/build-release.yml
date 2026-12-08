@@ -1,6 +1,7 @@
 name: GHE build and release
 
 on:
+  workflow_call:
   push:
     tags:
       - 'ghe-*'
@@ -47,7 +48,7 @@ jobs:
           set -Eeuo pipefail
           apt-get update -qq
           apt-get install -y --no-install-recommends \
-            ca-certificates git jq curl zstd unzip zip file \
+            ca-certificates git jq curl zstd unzip zip file python3 \
             build-essential pkg-config autoconf automake libtool-bin libcunit1-dev uuid-dev \
             libcairo2-dev libpng-dev libpango1.0-dev libssh2-1-dev libssl-dev \
             libvncserver-dev libtelnet-dev libwebsockets-dev libwebp-dev \
@@ -415,6 +416,25 @@ jobs:
           if bad:
               raise SystemExit('Native staged paths/symlink targets outside allowlist:\n' + '\n'.join(sorted(bad)))
           PY
+
+      - name: Qualify pinned baseline L1
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 qualification/build_report.py --work work --out work/evidence/qualification-l1.json
+
+      - name: Retain baseline qualification evidence
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ghe-baseline-qualification-${{ github.run_id }}
+          path: |
+            work/evidence/
+            work/sources/server/**/*.trs
+            work/sources/server/**/*.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Capture build environment and package result
         shell: bash
