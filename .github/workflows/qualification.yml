@@ -32,7 +32,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           [[ "$GITHUB_REF_TYPE" == branch && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
-          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" == "$EXPECTED_SHA" ]]
           [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == ghe/feature/qualification-framework ]]
       - name: Enforce exact full Python coverage
         shell: bash

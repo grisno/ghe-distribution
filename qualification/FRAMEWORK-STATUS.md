@@ -83,3 +83,9 @@ R5 removes the default-branch dispatch bootstrap dependency. The two active work
 R5 also corrects truncated `actions/checkout` object IDs in the active qualification paths. Regression tests now require every hexadecimal GitHub Action `uses:` reference in active workflows to be a complete 40-character commit ID. The corrected checkout object is `3d3c42e5aac5ba805825da76410c181273ba90b1`.
 
 The local R5 audit executes 183 tests with 1,592/1,592 production Python statements and 366/366 branches covered, with no exclusions. This remains a framework/source validation result until the feature-branch GitHub Actions runs complete successfully and their generated evidence is independently verified.
+
+### R5 CI portability corrections from the first real feature-branch run
+
+The first real Debian 13 feature-branch run exposed three environment-sensitive defects which local fixtures could not prove: Git ownership protection in the standalone workflow, a coverage.py 7.6 branch arc in the feature-mode client-test comparator, and missing Debian runtime/build utilities. The standalone checkout validation now uses only a command-scoped `safe.directory` exception; no persistent/global Git safety setting is changed. The feature-mode regression suite exercises both the browser-count short-circuit and suite-subset rejection paths so the Debian 13 coverage gate remains exact rather than lowering the threshold.
+
+The reviewed build contract now installs `gettext-base`, because upstream Guacamole's license-generation phase invokes `envsubst`. The isolated pair bootstrap additionally installs `libclang-rt-dev`, providing the compiler-rt sanitizer runtimes required by the ASan/UBSan parser probe on Debian 13. The contract, workflow digest, step digest and pair binding were regenerated together and validated by the contract tests. These are build/qualification environment corrections only; no Guacamole client/server source or hardening patch is introduced.

@@ -87,7 +87,7 @@ jobs:
             libvorbis-dev libogg-dev libpulse-dev libavcodec-dev libavformat-dev \
             libavutil-dev libswscale-dev libjpeg62-turbo-dev \
             freerdp3-dev libwinpr3-dev \
-            openjdk-21-jdk-headless maven firefox-esr passwd util-linux
+            openjdk-21-jdk-headless maven firefox-esr passwd util-linux gettext-base
 
       - name: Checkout distribution repository at triggering revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -629,7 +629,7 @@ jobs:
           [[ "$GHE_EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == ghe/feature/qualification-framework ]]
       - name: Install comparison bootstrap dependencies
-        run: apt-get update -qq && apt-get install -y --no-install-recommends ca-certificates git python3 python3-yaml clang
+        run: apt-get update -qq && apt-get install -y --no-install-recommends ca-certificates git python3 python3-yaml clang libclang-rt-dev
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false

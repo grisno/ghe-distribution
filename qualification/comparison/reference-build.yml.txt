@@ -61,7 +61,7 @@ jobs:
             libvorbis-dev libogg-dev libpulse-dev libavcodec-dev libavformat-dev \
             libavutil-dev libswscale-dev libjpeg62-turbo-dev \
             freerdp3-dev libwinpr3-dev \
-            openjdk-21-jdk-headless maven firefox-esr passwd util-linux
+            openjdk-21-jdk-headless maven firefox-esr passwd util-linux gettext-base
 
       - name: Checkout distribution repository at triggering revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

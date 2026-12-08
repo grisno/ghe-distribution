@@ -14,7 +14,7 @@
     }
   },
   "baseline_version": "1.6.1",
-  "build_contract": "e6c52e4d98e054c498403951d19f16cd42ddb852ab931ce84977fc70418d4c4b",
+  "build_contract": "df7def15cf9f13eae47925e8900890a9d522733ad4a5ef4470f77672e21d70e8",
   "candidate": {
     "client": {
       "branch": "ghe/staging/1.6.1",

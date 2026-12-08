@@ -17,6 +17,8 @@ class ClientTests(unittest.TestCase):
         self.assertTrue(client_tests.equivalent(b,b,'self-check'))
         self.path.write_text(self.report.replace('name="test"','name="renamed"'));c=client_tests.inspect(self.root,self.log)
         self.assertFalse(client_tests.equivalent(b,c,'self-check'));self.assertFalse(client_tests.equivalent(b,c,'feature'))
+        low={**b,'browser_cases':b['browser_cases']-1}
+        self.assertFalse(client_tests.equivalent(b,low,'feature'))
 
     def test_missing_browser_evidence(self):
         for log in ('[INFO] BUILD SUCCESS\n','TOTAL: 10 SUCCESS\nTOTAL: 11 SUCCESS\n[INFO] BUILD SUCCESS\n','TOTAL: 10 SUCCESS\n[INFO] BUILD FAILURE\n'):

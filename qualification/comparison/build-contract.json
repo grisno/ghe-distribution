@@ -13,10 +13,10 @@
   "steps": {
     "Build and test guacamole-client": "2d3c2dc6951cf99e2629d8672bb4039f83b1c557d2015e0b1180875d47110769",
     "Build and test guacamole-server": "86e0af2d580f08e1434b1c3f30e0998a175955b1fc919533414031718af5f8a4",
-    "Install build and test dependencies": "311959b9ae6907d02ebf470ac56698434b11ab47887321543be87c2b15aa8fcd",
+    "Install build and test dependencies": "b89327daacfe2c70e65be560db3a5378a14d6ef06c9a62a52e85e11ae281eddd",
     "Resolve source selection": "07e3a2ad42528137f34a9216eca472199a88d8b47fd8a7ff3d013b9ea4c84035",
     "Validate distribution configuration": "7cb2a9825fb292949fb6fa3c40b39b4255f67e45f3cadf1ee783917575531638",
     "Validate native staged path allowlist": "729838d4b59a06fdd835f130a93708050ae9a0e6a1b0b31207cd8f0114fc58c8"
   },
-  "workflow_sha256": "749cdceb5a091ee0d40b84adfdc181e44a08b7b4b5438b7a886ae8440c3fdcca"
+  "workflow_sha256": "1ef0c9d87d3de31b634b7d4bcfb506b601402a2e18aaa9d923641fea65e5b6e7"
 }
