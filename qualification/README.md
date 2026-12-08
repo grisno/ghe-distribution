@@ -10,7 +10,7 @@ This is the first increment of the GHE qualification framework. It does not impo
 
 The baseline L1 profile runs source identity, build/stage validation, and native test result validation after the existing Debian 13 build pipeline. Every check must pass; missing evidence fails closed. It records SHA-256 for the evidence and the native test counts. The source identity check requires the pinned manifest and exact checked-out Git commits/trees; tracked source must remain unchanged. The existing CI build steps must succeed before the report can run. Logs and checksums are evidence from the CI run, not independent signatures or proof against a malicious build.
 
-The PR workflow first runs framework unit tests, then invokes the existing official baseline build without a release tag. The qualification report and evidence are retained separately. The production tag and manual channel paths are not gated by this first increment.
+The fast PR workflow runs framework unit tests. The existing build workflow also triggers on qualification PRs, runs those tests first, and builds the pinned official baseline without packaging or a release tag. The existing tag-only publish job does not run on PRs. The qualification report and evidence are retained separately. The production tag and manual channel paths are not gated by this first increment.
 
 ```sh
 python3 -m unittest discover -s qualification -p 'test_*.py' -v

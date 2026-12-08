@@ -18,8 +18,3 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s qualification -p 'test_*.py' -v
-  baseline-build:
-    needs: framework-tests
-    uses: ./.github/workflows/build-release.yml
-    permissions:
-      contents: read

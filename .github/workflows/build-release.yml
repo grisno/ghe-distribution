@@ -1,7 +1,13 @@
 name: GHE build and release
 
 on:
-  workflow_call:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'qualification/**'
+      - '.github/workflows/build-release.yml'
+      - '.github/workflows/qualification.yml'
+      - 'release-manifest.json'
   push:
     tags:
       - 'ghe-*'
@@ -62,6 +68,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
+
+      - name: Test qualification framework
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: python3 -m unittest discover -s qualification -p 'test_*.py' -v
 
       - name: Validate distribution configuration
         shell: bash
@@ -431,12 +442,16 @@ jobs:
           name: ghe-baseline-qualification-${{ github.run_id }}
           path: |
             work/evidence/
+            work/effective-manifest.json
+            work/stage-native/usr/local/sbin/guacd
+            work/stage-client/guacamole.war
             work/sources/server/**/*.trs
             work/sources/server/**/*.log
           if-no-files-found: warn
           retention-days: 7
 
       - name: Capture build environment and package result
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -Eeuo pipefail
