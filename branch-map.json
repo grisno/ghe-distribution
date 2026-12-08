@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "source_repositories": {
+    "server": "grisno/guacamole-server",
+    "client": "grisno/guacamole-client"
+  },
+  "branches": {
+    "staging/1.6.1": "ghe/staging/1.6.1",
+    "patch": "ghe/patch",
+    "main": "ghe/main",
+    "next": "ghe/next"
+  },
+  "policy": {
+    "build_from_ghe_branches_only": true,
+    "release_requires_pinned_commit": true,
+    "release_requires_pinned_tree": true,
+    "apache_direct_builds": false
+  }
+}
