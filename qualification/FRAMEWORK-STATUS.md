@@ -78,8 +78,10 @@ Do not promote partial controls to PASS based on fixtures, historic test counts,
   qualification. The build, release and lab trust paths are still NOT_QUALIFIED.
   There are no remote mutations or Pull Requests in this increment.
 
-## R3 — exact Python coverage
+## R4 — exact Python coverage and hermetic replay
 
 `bash qualification/scripts/check-coverage.sh` executes every `test_*.py` module, measures all production Python statements and branches, exercises the historical CLI rejection paths, and fails closed on missing modules, unexecuted statements/branches or exclusions. Both the explicit L1 build and standalone qualification workflow use this same command. Run only inside a disposable test environment with root, Python, coverage.py, PyYAML, Git, GCC/binutils, OpenSSL and a JDK: the owner-change fixtures deliberately change ownership of private temporary Git checkouts.
 
 100% Python coverage is a source-execution metric. The external process orchestration unit tests use controlled process fixtures, and the static-analysis and evidence tests use synthetic artifacts, real Git, compiled Java/C fixtures and real signatures. Coverage of the Python probe runner does not imply C parser coverage; real native builds, full protocol and runtime verification, release gate qualification and production publication remain outside this result.
+
+R4 also makes the CI-context regression test hermetic: packaged source trees intentionally omit repository metadata, so the test now creates its own disposable Git checkout while still requiring real CI execution to contain a non-symlink `.git` directory and the exact requested HEAD. This allows the exported source package to reproduce the framework tests without inheriting the original checkout metadata.
