@@ -9,12 +9,14 @@ import re
 import subprocess
 from pathlib import Path
 
+from evidence.limits import MAX_BYTES, MAX_JSON_BYTES, read_text
+
 ROOT = Path(__file__).resolve().parent
 IMPLEMENTED = ("QUAL-001", "QUAL-002", "QUAL-003")
 ALL = tuple("QUAL-%03d" % n for n in range(1, 15))
 
 def load(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(read_text(path, MAX_JSON_BYTES))
 
 def require(ok, message):
     if not ok:
@@ -22,10 +24,12 @@ def require(ok, message):
 
 def evidence(path, root):
     require(path.is_file() and not path.is_symlink(), "Missing or nonregular evidence: " + str(path))
-    data = path.read_bytes()
-    require(bool(data), "Empty evidence: " + str(path))
-    return {"path": str(path.relative_to(root)), "bytes": len(data),
-            "sha256": hashlib.sha256(data).hexdigest()}
+    size = path.stat().st_size
+    require(0 < size <= MAX_BYTES, "Empty or oversized evidence: " + str(path))
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    return {"path": str(path.relative_to(root)), "bytes": size,
+            "sha256": digest}
 
 def git(path, *args):
     # The client build runs as the workspace owner. Inspect its checkout
@@ -71,7 +75,7 @@ def build_validation(work):
     refs = [evidence(work / "evidence" / n, work) for n in names]
     for path in ("stage-native/usr/local/sbin/guacd", "stage-client/guacamole.war"):
         refs.append(evidence(work / path, work))
-    maven = (work / "evidence/maven-client-build.log").read_text(errors="replace")
+    maven = read_text(work / "evidence/maven-client-build.log", errors="replace")
     maven = re.sub(r"\x1b\[[0-9;]*m", "", maven)
     require("BUILD SUCCESS" in maven, "Maven success marker missing")
     return {"evidence": refs, "scope": "Successful preceding CI build/stage steps and expected outputs"}
@@ -85,7 +89,7 @@ def native_tests(work):
     for suite in suites:
         refs.append(evidence(suite, work))
         refs.append(evidence(suite.with_suffix(".log"), work))
-        data = suite.read_text(encoding="utf-8")
+        data = read_text(suite)
         results = re.findall(r"^:test-result:\s+(\S+)[ \t]*$", data, re.M)
         overall = re.findall(r"^:global-test-result:\s+(\S+)[ \t]*$", data, re.M)
         require(bool(results) and all(r == "PASS" for r in results)
