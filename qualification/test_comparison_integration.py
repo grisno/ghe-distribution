@@ -33,6 +33,8 @@ class PairIntegration(unittest.TestCase):
         java=self.parent/'Demo.java';java.write_text('public class Demo { public int value(){return 1;} }\n');subprocess.run(['javac','-d',str(self.parent),str(java)],check=True,timeout=30)
         for path in (p for p in CORE_FILES if p.startswith('stage-client/')):
             with zipfile.ZipFile(self.root/path,'w') as archive:archive.write(self.parent/'Demo.class','Demo.class')
+        third_party=self.root/'stage-client/extensions/third-party.jar';third_party.parent.mkdir(parents=True,exist_ok=True)
+        with zipfile.ZipFile(third_party,'w') as archive:archive.write(self.parent/'Demo.class','Demo.class')
         items=inventory(self.root,('stage-native',))
         for stage,name in [('stage-native','native-files.sha256'),('stage-client','client-files.sha256')]:
             write(self.root/'evidence'/name,''.join(f"{m['sha256']}  work/{p}\n" for p,m in sorted(items.items()) if p.startswith(stage+'/') and m['type']=='file'))
