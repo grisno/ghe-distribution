@@ -1,4 +1,4 @@
-"""Collect, seal, transport and reverify the actual L1 work products in PR CI."""
+"""Collect, seal, transport and reverify the actual L1 work products in explicit baseline CI."""
 import argparse
 import json
 import os
@@ -21,8 +21,9 @@ def command(*args):
 
 
 def ci_context(repo, env):
-    require(env.get('GITHUB_EVENT_NAME')=='pull_request', 'Only PR qualification supported')
-    require(re.fullmatch(r'refs/pull/[1-9][0-9]*/merge',env.get('GITHUB_REF','')), 'Not a PR merge checkout')
+    require(env.get('GITHUB_EVENT_NAME')=='workflow_dispatch' and env.get('GHE_QUALIFICATION')=='baseline', 'Only explicit baseline qualification supported')
+    require(env.get('GITHUB_REF') in ('refs/heads/main','refs/heads/ghe/feature/qualification-framework'), 'Not an approved qualification branch')
+    require(env.get('GHE_EXPECTED_SHA')==env.get('GITHUB_SHA'), 'Requested distribution commit mismatch')
     require(repo.resolve() == Path(env.get('GITHUB_WORKSPACE','/nonexistent')).resolve(), 'Repository is not the CI workspace')
     require((repo/'.git').is_dir() and not (repo/'.git').is_symlink(), 'Invalid CI checkout metadata')
     # Only the known actions/checkout workspace is trusted here. The scoped

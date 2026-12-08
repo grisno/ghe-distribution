@@ -1,6 +1,6 @@
 # GHE baseline evidence integrity — phase 1.2
 
-This increment is limited to the pinned Debian 13 / amd64 Guacamole 1.6.1 baseline on pull requests. It does not import historical patches or approve a release. The existing L1 report remains unchanged: three implemented controls; release NOT_QUALIFIED. The tagged release and manual build paths are unchanged. QUAL-012 is not promoted in the release policy by this increment.
+This increment is limited to the pinned Debian 13 / amd64 Guacamole 1.6.1 baseline on explicit SHA-bound manual qualification runs (historically pull requests). It does not import historical patches or approve a release. The existing L1 report remains unchanged: three implemented controls; release NOT_QUALIFIED. Ordinary manual builds remain unchanged by the evidence collector; the comparison candidate blocks tagged publication pending L4. QUAL-012 is not promoted in the release policy by this increment.
 
 ## Collection and separate verification
 
@@ -20,7 +20,7 @@ This provides integrity and run-context consistency in a trusted, isolated CI en
 python3 -m unittest discover -s qualification -p 'test_*.py' -v
 ```
 
-The CI commands (when running within an actual PR job) are:
+The CI commands (when running within an actual SHA-bound baseline qualification job) are:
 
 ```sh
 python3 -m qualification.evidence.collector --repo "$GITHUB_WORKSPACE" --work work --out qualification-output
@@ -33,6 +33,6 @@ The second command is intended for the separate verification job, using the down
 
 The collection preflight accounts for the complete selected input before copying it. Inventory validates the aggregate entry and byte budget before hashing any regular file. Text and JSON metadata reads are bounded at 32 MiB; L1 hashes files in streaming mode. The 2 GiB and 50,000-entry budgets refer to regular payload bytes and inventory entries, not a proof of a global memory/disk cap or resistance to a hostile concurrent writer. The selected tree must be quiescent. L1 individual evidence file size is bounded; aggregate collection preflight occurs after L1, before the copy. The producer step has a 15 minute timeout and verifier job has a 20 minute timeout.
 
-The PR build requires `python3-coverage` from Debian and checks exact statement/branch coverage of the scoped modules, with no exclusions. This check is not a branch protection rule and is not a production release gate. The coverage report is uploaded separately. On partial retries, an artifact from a different run attempt is not reused; rerun all jobs. The workflow diagnoses a failed evidence download explicitly.
+The explicit baseline qualification build requires `python3-coverage` from Debian and checks exact statement/branch coverage of all production Python modules in the framework, including `comparison/`, with no exclusions. This check is not a branch protection rule and is not a production release gate. The coverage report is uploaded separately. On partial retries, an artifact from a different run attempt is not reused; rerun all jobs. The workflow diagnoses a failed evidence download explicitly.
 
-Local performance measurements use synthetic stage trees; they are not hard CI latency limits. Mutation testing is limited to the reported sample of output changes; it is not an exhaustive mutation score or MC/DC certification. The independent job and full real build must be validated in GitHub Actions before any merge.
+Local performance measurements use synthetic stage trees; they are not hard CI latency limits. Mutation testing is limited to the reported sample of output changes; it is not an exhaustive mutation score or MC/DC certification. The independent job and full real build must be validated in GitHub Actions before any promotion to main.

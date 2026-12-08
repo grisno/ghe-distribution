@@ -1,20 +1,46 @@
 name: GHE qualification framework
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'qualification/**'
-      - '.github/workflows/qualification.yml'
-      - '.github/workflows/build-release.yml'
-      - 'release-manifest.json'
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact distribution commit SHA
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
   framework-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    container:
+      image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install qualification dependencies
+        shell: bash
+        run: apt-get update -qq && apt-get install -y --no-install-recommends ca-certificates git python3 python3-yaml python3-coverage openssl openjdk-21-jdk-headless binutils gcc passwd util-linux
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s qualification -p 'test_*.py' -v
+          ref: ${{ github.sha }}
+      - name: Validate invocation
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_REF_TYPE" == branch && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == ghe/feature/qualification-framework ]]
+      - name: Enforce exact full Python coverage
+        shell: bash
+        env:
+          PYTHON: /usr/bin/python3
+        run: bash qualification/scripts/check-coverage.sh
+      - name: Retain full coverage measurement
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ghe-framework-coverage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: qualification-coverage/coverage.json
+          if-no-files-found: warn
+          retention-days: 7

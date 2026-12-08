@@ -29,7 +29,7 @@ class TransportTests(unittest.TestCase):
         subprocess.run(['git','-C',str(self.repo),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture'],check=True)
         self.context['distribution_commit']=subprocess.check_output(['git','-C',str(self.repo),'rev-parse','HEAD'],text=True).strip()
         write(self.root/'run-context.json',self.context)
-        self.env={'GITHUB_EVENT_NAME':'pull_request','GITHUB_REF':'refs/pull/1/merge','GITHUB_SHA':self.context['distribution_commit'],'GITHUB_REPOSITORY':self.context['repository'],'GITHUB_WORKSPACE':str(self.repo),'GITHUB_RUN_ID':str(self.context['run_id']),'GITHUB_RUN_ATTEMPT':'1'}
+        self.env={'GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_REF':'refs/heads/ghe/feature/qualification-framework','GHE_QUALIFICATION':'baseline','GHE_EXPECTED_SHA':self.context['distribution_commit'],'GITHUB_SHA':self.context['distribution_commit'],'GITHUB_REPOSITORY':self.context['repository'],'GITHUB_WORKSPACE':str(self.repo),'GITHUB_RUN_ID':str(self.context['run_id']),'GITHUB_RUN_ATTEMPT':'1'}
 
     def seal(self):
         record(self.root,self.manifest,self.context)
@@ -162,7 +162,7 @@ class TransportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Tar mode mismatch'): self.unpack()
 
     def test_ci_context_wrong_sha_event_ref_workspace(self):
-        for key,value in [('GITHUB_SHA','f'*40),('GITHUB_EVENT_NAME','push'),('GITHUB_REF','refs/heads/main'),('GITHUB_WORKSPACE','/tmp')]:
+        for key,value in [('GITHUB_SHA','f'*40),('GITHUB_EVENT_NAME','push'),('GITHUB_REF','refs/pull/1/merge'),('GHE_QUALIFICATION','none'),('GHE_EXPECTED_SHA','e'*40),('GITHUB_WORKSPACE','/tmp')]:
             with self.subTest(key=key),self.assertRaises(ValueError): collector.ci_context(self.repo,dict(self.env,**{key:value}))
         self.assertEqual(collector.ci_context(self.repo,self.env),self.context)
 

@@ -3,10 +3,13 @@ import json
 from pathlib import Path
 
 
-def check(report):
+def check(report, *, full=False):
     expected = {'qualification/build_report.py', 'qualification/coverage_gate.py'}
     expected.update('qualification/evidence/' + p.name for p in
                     (Path(__file__).parent / 'evidence').glob('*.py'))
+    if full:
+        expected.update('qualification/comparison/' + p.name for p in
+                        (Path(__file__).parent / 'comparison').glob('*.py'))
     files = report['files']
     if set(files) != expected or report['meta']['branch_coverage'] is not True:
         raise ValueError('Coverage scope or branch measurement mismatch')
@@ -19,4 +22,4 @@ def check(report):
 
 if __name__ == '__main__':
     import sys
-    check(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8')))
+    check(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8')), full='--full' in sys.argv[2:])

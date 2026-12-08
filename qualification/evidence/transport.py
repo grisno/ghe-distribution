@@ -10,9 +10,9 @@ from .integrity import canonical_path, load, require, verify
 from .limits import MAX_ENTRIES, MAX_BYTES
 
 
-def pack(root, archive, manifest, expected):
+def pack(root, archive, manifest, expected, *, verify_fn=verify):
     require(not archive.resolve().is_relative_to(root.resolve()), 'Archive must be external')
-    verify(root, manifest, expected)
+    verify_fn(root, manifest, expected)
     items = load(manifest)['items']
     require(len(items) <= MAX_ENTRIES and sum(m.get('bytes', 0) for m in items.values()) <= MAX_BYTES, 'Bundle too large')
     # No recursive add: only recorded paths are included. UID/GID are transport-neutral.
@@ -24,10 +24,10 @@ def pack(root, archive, manifest, expected):
     with archive.open('xb') as stream, tarfile.open(fileobj=stream, mode='w:gz', format=tarfile.PAX_FORMAT) as tar:
         for path in sorted(items):
             tar.add(root/path, arcname=path, recursive=False, filter=normalize)
-    verify(root, manifest, expected)
+    verify_fn(root, manifest, expected)
 
 
-def unpack_verify(archive, dest, manifest, expected):
+def unpack_verify(archive, dest, manifest, expected, *, verify_fn=verify):
     """Never extract unknown paths, hardlinks, special files, or symlink parents."""
     require(not dest.exists() and not dest.is_symlink(), 'Extraction destination must not exist')
     require(archive.is_file() and not archive.is_symlink() and archive.stat().st_nlink==1, "Invalid archive file")
@@ -86,7 +86,7 @@ def unpack_verify(archive, dest, manifest, expected):
                 (dest/name).symlink_to(target)
         for name,item in sorted(items.items(),key=lambda x:-x[0].count('/')):
             if item['type']=='directory': (dest/name).chmod(item['mode'])
-        result = verify(dest,manifest,expected)
+        result = verify_fn(dest,manifest,expected)
         return {**result, "archive_sha256":archive_digest, "archive_bytes":archive_size}
     except BaseException:
         # The private extraction tree is disposable; never follow its links.
