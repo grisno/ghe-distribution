@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from .integrity import (CONTROLS, SOURCE_DIAGNOSTICS, LINK_ROOTS, inventory, load, record, require,
-                        validate_context, validate_bundle)
+                        validate_context, validate_bundle, raise_walk_error)
 from .transport import pack, unpack_verify
 from .limits import Budget, MAX_TEXT_BYTES, read_text
 
@@ -61,7 +61,7 @@ def collect(work, bundle, context, env_metadata):
         require(src.is_dir() and not src.is_symlink(), 'Invalid source: '+dirname)
         budget.add(0)
         # The complete bundle enforces the exact native link topology after copying.
-        for parent,dirs,files in os.walk(src,followlinks=False,onerror=lambda e: (_ for _ in ()).throw(e)):
+        for parent,dirs,files in os.walk(src,followlinks=False,onerror=raise_walk_error):
             for name in dirs+files:
                 path=Path(parent)/name
                 info=path.lstat()

@@ -29,10 +29,20 @@ def unique(pairs):
     return result
 
 
+def raise_walk_error(error):
+    """Propagate filesystem traversal errors instead of skipping entries."""
+    raise error
+
+
+def reject_nonfinite(value):
+    """Reject non-standard JSON constants, including NaN and infinities."""
+    raise ValueError(value)
+
+
 def load(path):
     require(path.is_file() and not path.is_symlink(), f"Invalid JSON file: {path}")
     return json.loads(read_text(path, MAX_JSON_BYTES), object_pairs_hook=unique,
-                      parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+                      parse_constant=reject_nonfinite)
 
 
 def canonical_path(path):
@@ -66,7 +76,7 @@ def inventory(root, link_roots):
     result = {}
     pending = {}
     budget = Budget()
-    for parent, directories, files in os.walk(root, followlinks=False, onerror=lambda e: (_ for _ in ()).throw(e)):
+    for parent, directories, files in os.walk(root, followlinks=False, onerror=raise_walk_error):
         for name in sorted(directories + files):
             path = Path(parent) / name
             rel = canonical_path(path.relative_to(root).as_posix())
