@@ -197,9 +197,20 @@ jobs:
                   full=os.path.join(root,name)
                   if os.path.isdir(full) and not os.path.islink(full): continue
                   rel='/' + os.path.relpath(full,stage).replace(os.sep,'/')
-                  if not allowed(rel): bad.append(rel)
+                  if not allowed(rel):
+                      bad.append(rel)
+                      continue
+                  if os.path.islink(full):
+                      target=os.readlink(full)
+                      if target.startswith('/'):
+                          resolved=os.path.normpath(target)
+                      else:
+                          resolved=os.path.normpath(os.path.join(os.path.dirname(rel),target))
+                          if not resolved.startswith('/'): resolved='/' + resolved
+                      if not allowed(resolved):
+                          bad.append(f'{rel} -> {target} (resolved={resolved})')
           if bad:
-              raise SystemExit('Native staged paths outside allowlist:\n' + '\n'.join(sorted(bad)))
+              raise SystemExit('Native staged paths/symlink targets outside allowlist:\n' + '\n'.join(sorted(bad)))
           PY
 
       - name: Capture build environment and package release
