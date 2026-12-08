@@ -35,10 +35,11 @@ def ci_context(repo, role, env):
     pair, ref, contract, workflow, result = inputs(repo)
     require(role in ('baseline','candidate'), 'Invalid role')
     sha = env.get('GITHUB_SHA')
-    require(env.get('GITHUB_EVENT_NAME') == 'workflow_dispatch' and
-            env.get('GHE_QUALIFICATION') == 'pair', 'Not explicit pair qualification')
-    require(env.get('GITHUB_REPOSITORY') == 'grisno/ghe-distribution' and
-            env.get('GITHUB_REF') in ('refs/heads/main','refs/heads/ghe/feature/qualification-framework'), 'Unexpected CI repository/ref')
+    event, ref_name = env.get('GITHUB_EVENT_NAME'), env.get('GITHUB_REF')
+    manual = event == 'workflow_dispatch' and ref_name in ('refs/heads/main','refs/heads/ghe/feature/qualification-framework')
+    bootstrap = event == 'push' and ref_name == 'refs/heads/ghe/feature/qualification-framework'
+    require(env.get('GHE_QUALIFICATION') == 'pair' and (manual or bootstrap), 'Not explicit pair qualification')
+    require(env.get('GITHUB_REPOSITORY') == 'grisno/ghe-distribution', 'Unexpected CI repository/ref')
     require(valid_hash(sha, SHA1) and sha == env.get('GHE_EXPECTED_SHA'), 'Requested distribution commit mismatch')
     require(repo.resolve() == Path(env.get('GITHUB_WORKSPACE','/nonexistent')).resolve(), 'Unexpected workspace')
     require((repo/'.git').is_dir() and not (repo/'.git').is_symlink(), 'Invalid CI checkout metadata')

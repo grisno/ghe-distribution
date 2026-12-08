@@ -8,21 +8,11 @@ This increment is a **local development candidate**, not a qualified release. Th
 
 ## Explicit no-PR operation
 
-On the qualification feature branch, dispatch `build-release.yml` using the exact current remote SHA. The default-branch version of that workflow already supports manual dispatch; verify the new inputs are available before running it. Do not dispatch using a tag. Do not dispatch a new workflow that is absent from the default branch without confirming GitHub's dispatch requirements.
+The qualification feature branch bootstraps its own CI on an exact branch `push`; no Pull Request is required. GitHub only accepts `workflow_dispatch` for a workflow that exists on the default branch, so feature-branch validation must not depend on new manual-dispatch inputs that are absent from `main`. The automatic path is restricted to `refs/heads/ghe/feature/qualification-framework` and binds `GHE_EXPECTED_SHA` to `github.sha`.
 
-```sh
-repo=grisno/ghe-distribution
-ref=ghe/feature/qualification-framework
-sha=$(gh api "repos/$repo/git/ref/heads/$ref" --jq .object.sha)
-# Run A: L1 baseline and independent verification; no release payload.
-gh workflow run build-release.yml --repo "$repo" --ref "$ref" \
-  -f channel=official -f qualify_baseline=true -f qualify_pair=false -f expected_sha="$sha"
-# Run B: separate baseline/candidate jobs and independent comparison.
-gh workflow run build-release.yml --repo "$repo" --ref "$ref" \
-  -f channel=official -f qualify_baseline=false -f qualify_pair=true -f expected_sha="$sha"
-```
+A push to that branch runs both active workflows. `qualification.yml` executes exact full Python coverage. `build-release.yml` executes the pinned baseline L1 build and independent evidence verification plus isolated baseline/candidate producers and the independent pair comparison. The push path forces the official source channel, creates no release payload, publishes no tag and leaves the production publish job disabled. Manual dispatch remains available once the corresponding workflow definition/inputs exist on the default branch.
 
-Run A must pass before treating run B as accepted. For retry, repeat all jobs; artifacts from different run attempts are rejected. The ordinary `workflow_dispatch` build channels (both qualification flags false) still create temporary installable artifacts, **not production-qualified releases**. Tagged publication is blocked at both build and publish jobs pending L4. No tags, deployments or remote changes are performed by local tests.
+For retries, repeat all jobs from the same commit; artifacts from different run attempts are rejected. Tagged publication remains blocked at both build and publish jobs pending L4. Local tests create no tags or deployments.
 
 ## Implemented increments
 
@@ -76,7 +66,7 @@ Do not promote partial controls to PASS based on fixtures, historic test counts,
 - Missing actual Guacamole client source/build tools, systemd PID 1 and protocol
   targets prevent local execution of full native/client builds and real lab
   qualification. The build, release and lab trust paths are still NOT_QUALIFIED.
-  There are no remote mutations or Pull Requests in this increment.
+  Framework integration is direct to the dedicated feature branch; no Pull Request is created and client/server repositories are not modified.
 
 ## R4 — exact Python coverage and hermetic replay
 
@@ -85,3 +75,11 @@ Do not promote partial controls to PASS based on fixtures, historic test counts,
 100% Python coverage is a source-execution metric. The external process orchestration unit tests use controlled process fixtures, and the static-analysis and evidence tests use synthetic artifacts, real Git, compiled Java/C fixtures and real signatures. Coverage of the Python probe runner does not imply C parser coverage; real native builds, full protocol and runtime verification, release gate qualification and production publication remain outside this result.
 
 R4 also makes the CI-context regression test hermetic: packaged source trees intentionally omit repository metadata, so the test now creates its own disposable Git checkout while still requiring real CI execution to contain a non-symlink `.git` directory and the exact requested HEAD. This allows the exported source package to reproduce the framework tests without inheriting the original checkout metadata.
+
+## R5 — feature-branch CI bootstrap and immutable action refs
+
+R5 removes the default-branch dispatch bootstrap dependency. The two active workflows accept automatic `push` only for `ghe/feature/qualification-framework`; the qualification context rejects `push` on `main` or any other ref. Baseline and pair evidence remain bound to the exact `GITHUB_SHA`, repository, run and attempt. This permits real CI qualification of the framework branch before any direct integration into `main`.
+
+R5 also corrects truncated `actions/checkout` object IDs in the active qualification paths. Regression tests now require every hexadecimal GitHub Action `uses:` reference in active workflows to be a complete 40-character commit ID. The corrected checkout object is `3d3c42e5aac5ba805825da76410c181273ba90b1`.
+
+The local R5 audit executes 183 tests with 1,592/1,592 production Python statements and 366/366 branches covered, with no exclusions. This remains a framework/source validation result until the feature-branch GitHub Actions runs complete successfully and their generated evidence is independently verified.

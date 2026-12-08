@@ -171,10 +171,14 @@ class RunnerTests(unittest.TestCase):
         for path in (ROOT/'.github/workflows').glob('*.yml'):
             data=yaml.load(path.read_text(),Loader=yaml.BaseLoader)
             self.assertNotIn('pull_request',data['on']);self.assertIn('workflow_dispatch',data['on'])
+            self.assertEqual(data['on']['push']['branches'],['ghe/feature/qualification-framework'])
             for job in data['jobs'].values():
                 for step in job.get('steps',[]):
                     if step.get('shell')=='bash' and 'run' in step:
                         subprocess.run(['bash','-n'],input=step['run'],text=True,check=True,timeout=15)
+                    uses=step.get('uses','')
+                    if '@' in uses and all(c in '0123456789abcdef' for c in uses.rsplit('@',1)[1]):
+                        self.assertEqual(len(uses.rsplit('@',1)[1]),40,uses)
         workflow=yaml.load((ROOT/'.github/workflows/build-release.yml').read_text(),Loader=yaml.BaseLoader)
         self.assertEqual(workflow['jobs']['pair-build']['container']['image'],contract['container'])
         self.assertEqual(workflow['jobs']['pair-build']['strategy']['matrix']['role'],['baseline','candidate'])
@@ -182,7 +186,7 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('exit 1',workflow['jobs']['build']['steps'][0]['run'])
         self.assertEqual(workflow['jobs']['publish']['if'],'${{ false }}')
         step=next(x for x in workflow['jobs']['build']['steps'] if x.get('name')=='Capture build environment and package result')
-        self.assertEqual(step['if'],"${{ !(github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) }}")
+        self.assertEqual(step['if'],"${{ !((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework')) }}")
 
     def test_maven_inventory(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -205,7 +209,10 @@ class RunnerTests(unittest.TestCase):
             env={'GITHUB_EVENT_NAME':'workflow_dispatch','GHE_QUALIFICATION':'pair','GITHUB_REPOSITORY':'grisno/ghe-distribution','GITHUB_REF':'refs/heads/ghe/feature/qualification-framework','GITHUB_SHA':sha,'GHE_EXPECTED_SHA':sha,'GITHUB_WORKSPACE':str(repo),'GITHUB_RUN_ID':'123','GITHUB_RUN_ATTEMPT':'1'}
             with patch.object(runner.subprocess,'check_output',return_value=sha+'\n'):
                 self.assertEqual(runner.ci_context(repo,'baseline',env)['distribution_commit'],sha)
-                for key,value in [('GITHUB_EVENT_NAME','push'),('GITHUB_REF','refs/pull/1/merge'),('GHE_EXPECTED_SHA','b'*40),('GITHUB_WORKSPACE','/tmp'),('GITHUB_RUN_ID','0')]:
+                push={**env,'GITHUB_EVENT_NAME':'push'}
+                self.assertEqual(runner.ci_context(repo,'candidate',push)['distribution_commit'],sha)
+                with self.assertRaises(ValueError): runner.ci_context(repo,'candidate',{**push,'GITHUB_REF':'refs/heads/main'})
+                for key,value in [('GITHUB_EVENT_NAME','schedule'),('GITHUB_REF','refs/pull/1/merge'),('GHE_EXPECTED_SHA','b'*40),('GITHUB_WORKSPACE','/tmp'),('GITHUB_RUN_ID','0')]:
                     with self.subTest(key=key),self.assertRaises(ValueError):runner.ci_context(repo,'candidate',{**env,key:value})
 
 

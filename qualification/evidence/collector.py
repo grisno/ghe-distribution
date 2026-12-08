@@ -21,8 +21,10 @@ def command(*args):
 
 
 def ci_context(repo, env):
-    require(env.get('GITHUB_EVENT_NAME')=='workflow_dispatch' and env.get('GHE_QUALIFICATION')=='baseline', 'Only explicit baseline qualification supported')
-    require(env.get('GITHUB_REF') in ('refs/heads/main','refs/heads/ghe/feature/qualification-framework'), 'Not an approved qualification branch')
+    event, ref_name = env.get('GITHUB_EVENT_NAME'), env.get('GITHUB_REF')
+    manual = event == 'workflow_dispatch' and ref_name in ('refs/heads/main','refs/heads/ghe/feature/qualification-framework')
+    bootstrap = event == 'push' and ref_name == 'refs/heads/ghe/feature/qualification-framework'
+    require(env.get('GHE_QUALIFICATION')=='baseline' and (manual or bootstrap), 'Only explicit baseline qualification supported')
     require(env.get('GHE_EXPECTED_SHA')==env.get('GITHUB_SHA'), 'Requested distribution commit mismatch')
     require(repo.resolve() == Path(env.get('GITHUB_WORKSPACE','/nonexistent')).resolve(), 'Repository is not the CI workspace')
     require((repo/'.git').is_dir() and not (repo/'.git').is_symlink(), 'Invalid CI checkout metadata')

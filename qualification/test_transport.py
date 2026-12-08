@@ -162,9 +162,12 @@ class TransportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Tar mode mismatch'): self.unpack()
 
     def test_ci_context_wrong_sha_event_ref_workspace(self):
-        for key,value in [('GITHUB_SHA','f'*40),('GITHUB_EVENT_NAME','push'),('GITHUB_REF','refs/pull/1/merge'),('GHE_QUALIFICATION','none'),('GHE_EXPECTED_SHA','e'*40),('GITHUB_WORKSPACE','/tmp')]:
-            with self.subTest(key=key),self.assertRaises(ValueError): collector.ci_context(self.repo,dict(self.env,**{key:value}))
         self.assertEqual(collector.ci_context(self.repo,self.env),self.context)
+        push=dict(self.env,GITHUB_EVENT_NAME='push')
+        self.assertEqual(collector.ci_context(self.repo,push),self.context)
+        with self.assertRaises(ValueError): collector.ci_context(self.repo,dict(push,GITHUB_REF='refs/heads/main'))
+        for key,value in [('GITHUB_SHA','f'*40),('GITHUB_EVENT_NAME','schedule'),('GITHUB_REF','refs/pull/1/merge'),('GHE_QUALIFICATION','none'),('GHE_EXPECTED_SHA','e'*40),('GITHUB_WORKSPACE','/tmp')]:
+            with self.subTest(key=key),self.assertRaises(ValueError): collector.ci_context(self.repo,dict(self.env,**{key:value}))
 
     def test_capture_real_metadata(self):
         data=collector.environment()

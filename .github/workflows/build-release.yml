@@ -2,6 +2,8 @@ name: GHE build and release
 
 on:
   push:
+    branches:
+      - ghe/feature/qualification-framework
     tags:
       - 'ghe-*'
   workflow_dispatch:
@@ -34,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ghe-${{ github.workflow }}-${{ github.ref }}-${{ inputs.channel || 'tag' }}
+  group: ghe-${{ github.workflow }}-${{ github.ref }}-${{ inputs.channel || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -52,8 +54,8 @@ jobs:
       LANG: C
       PERL_HASH_SEED: '0'
       PERL_PERTURB_KEYS: '0'
-      GHE_QUALIFICATION: ${{ github.event_name == 'workflow_dispatch' && inputs.qualify_baseline && 'baseline' || 'none' }}
-      GHE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+      GHE_QUALIFICATION: ${{ ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework')) && 'baseline' || 'none' }}
+      GHE_EXPECTED_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha }}
       BUILD_CHANNEL: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'official' }}
     steps:
       - name: Block release pending complete qualification gate
@@ -62,10 +64,10 @@ jobs:
           echo 'NOT_QUALIFIED: release L4 gate is not complete' >&2
           exit 1
       - name: Validate qualification invocation
-        if: github.event_name == 'workflow_dispatch' && inputs.qualify_baseline
+        if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
         env:
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-          REQUESTED_CHANNEL: ${{ inputs.channel }}
+          EXPECTED_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha }}
+          REQUESTED_CHANNEL: ${{ github.event_name == 'push' && 'official' || inputs.channel }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -95,12 +97,12 @@ jobs:
           ref: ${{ github.sha }}
 
       - name: Install qualification coverage instrumentation
-        if: github.event_name == 'workflow_dispatch' && inputs.qualify_baseline
+        if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
         shell: bash
         run: apt-get install -y --no-install-recommends python3-coverage python3-yaml openssl
 
       - name: Test qualification framework and enforce exact coverage
-        if: github.event_name == 'workflow_dispatch' && inputs.qualify_baseline
+        if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
         shell: bash
         timeout-minutes: 10
         run: |
@@ -108,7 +110,7 @@ jobs:
           bash qualification/scripts/check-coverage.sh
 
       - name: Retain coverage measurement
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.qualify_baseline
+        if: always() && ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ghe-coverage-${{ github.run_id }}-${{ github.run_attempt }}
@@ -471,14 +473,14 @@ jobs:
           PY
 
       - name: Qualify pinned baseline L1
-        if: github.event_name == 'workflow_dispatch' && inputs.qualify_baseline
+        if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
         shell: bash
         run: |
           set -Eeuo pipefail
           python3 qualification/build_report.py --work work --out work/evidence/qualification-l1.json
 
       - name: Seal complete baseline evidence
-        if: github.event_name == 'workflow_dispatch' && inputs.qualify_baseline
+        if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
         timeout-minutes: 15
         shell: bash
         run: |
@@ -486,7 +488,7 @@ jobs:
           python3 -m qualification.evidence.collector --repo "$GITHUB_WORKSPACE" --work work --out qualification-output
 
       - name: Upload sealed baseline evidence
-        if: github.event_name == 'workflow_dispatch' && inputs.qualify_baseline
+        if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ghe-sealed-evidence-${{ github.run_id }}-${{ github.run_attempt }}
@@ -496,7 +498,7 @@ jobs:
           retention-days: 7
 
       - name: Retain baseline qualification evidence
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.qualify_baseline
+        if: always() && ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ghe-baseline-qualification-${{ github.run_id }}-${{ github.run_attempt }}
@@ -511,7 +513,7 @@ jobs:
           retention-days: 7
 
       - name: Capture build environment and package result
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) }}
+        if: ${{ !((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework')) }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -561,11 +563,11 @@ jobs:
 
   verify-evidence:
     name: Verify sealed baseline evidence
-    if: github.event_name == 'workflow_dispatch' && inputs.qualify_baseline && !inputs.qualify_pair
+    if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_baseline && !inputs.qualify_pair) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
     needs: build
     env:
       GHE_QUALIFICATION: baseline
-      GHE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+      GHE_EXPECTED_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -597,7 +599,7 @@ jobs:
 
   pair-build:
     name: Build comparison ${{ matrix.role }}
-    if: github.event_name == 'workflow_dispatch' && inputs.qualify_pair
+    if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_pair) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -610,10 +612,10 @@ jobs:
       contents: read
     env:
       GHE_QUALIFICATION: pair
-      GHE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+      GHE_EXPECTED_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha }}
       GHE_CONTAINER: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
-      REQUESTED_BASELINE: ${{ inputs.qualify_baseline }}
-      REQUESTED_CHANNEL: ${{ inputs.channel }}
+      REQUESTED_BASELINE: ${{ github.event_name == 'push' && 'false' || inputs.qualify_baseline }}
+      REQUESTED_CHANNEL: ${{ github.event_name == 'push' && 'official' || inputs.channel }}
       DEBIAN_FRONTEND: noninteractive
       LC_ALL: C
       LANG: C
@@ -628,7 +630,7 @@ jobs:
           [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == ghe/feature/qualification-framework ]]
       - name: Install comparison bootstrap dependencies
         run: apt-get update -qq && apt-get install -y --no-install-recommends ca-certificates git python3 python3-yaml clang
-      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
@@ -648,7 +650,7 @@ jobs:
           retention-days: 7
 
   compare-pair:
-    if: github.event_name == 'workflow_dispatch' && inputs.qualify_pair
+    if: ((github.event_name == 'workflow_dispatch' && inputs.qualify_pair) || (github.event_name == 'push' && github.ref == 'refs/heads/ghe/feature/qualification-framework'))
     needs: pair-build
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -656,9 +658,9 @@ jobs:
       contents: read
     env:
       GHE_QUALIFICATION: pair
-      GHE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+      GHE_EXPECTED_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
