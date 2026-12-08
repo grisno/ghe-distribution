@@ -15,6 +15,7 @@ class ClientTests(unittest.TestCase):
     def test_inventory_and_comparison(self):
         b=client_tests.inspect(self.root,self.log);self.assertEqual(b['java_cases'],1);self.assertEqual(b['browser_cases'],10)
         self.assertTrue(client_tests.equivalent(b,b,'self-check'))
+        self.assertTrue(client_tests.equivalent(b,b,'feature'))
         self.path.write_text(self.report.replace('name="test"','name="renamed"'));c=client_tests.inspect(self.root,self.log)
         self.assertFalse(client_tests.equivalent(b,c,'self-check'));self.assertFalse(client_tests.equivalent(b,c,'feature'))
         low={**b,'browser_cases':b['browser_cases']-1}

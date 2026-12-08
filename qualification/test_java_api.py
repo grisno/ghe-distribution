@@ -64,5 +64,26 @@ class ArchiveLimitTests(unittest.TestCase):
             with zipfile.ZipFile(path,'w') as z:z.writestr('Broken.class',b'not a class')
             with self.assertRaises(ValueError):java_api.archive_api(path)
 
+    def test_two_nested_jar_levels_allowed_third_rejected(self):
+        def jar(name, data=b'payload'):
+            out=io.BytesIO()
+            with zipfile.ZipFile(out,'w') as z:z.writestr(name,data)
+            return out.getvalue()
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/'nested.jar'
+            level2=jar('note.txt')
+            level1=jar('level2.jar',level2)
+            with zipfile.ZipFile(path,'w') as z:z.writestr('level1.jar',level1)
+            self.assertEqual(java_api.archive_api(path),{})
+            level3=jar('level3.jar',level2)
+            level2_bad=jar('level2.jar',level3)
+            level1_bad=jar('level1.jar',level2_bad)
+            with zipfile.ZipFile(path,'w') as z:z.writestr('level0.jar',level1_bad)
+            with self.assertRaisesRegex(ValueError,'Unsupported nested Java archive'):
+                java_api.archive_api(path)
+            # A caller may deliberately scope nested API inspection while the
+            # enclosing archive remains structurally inventoried elsewhere.
+            self.assertEqual(java_api.archive_api(path, lambda name: False), {})
+
 
 if __name__=='__main__':unittest.main()

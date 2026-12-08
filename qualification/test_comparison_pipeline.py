@@ -180,6 +180,8 @@ class RunnerTests(unittest.TestCase):
                     if '@' in uses and all(c in '0123456789abcdef' for c in uses.rsplit('@',1)[1]):
                         self.assertEqual(len(uses.rsplit('@',1)[1]),40,uses)
         qualification=yaml.load((ROOT/'.github/workflows/qualification.yml').read_text(),Loader=yaml.BaseLoader)
+        qualification_install=next(x for x in qualification['jobs']['framework-tests']['steps'] if x.get('name')=='Install qualification dependencies')
+        self.assertIn('build-essential',qualification_install['run'])
         invocation=next(x for x in qualification['jobs']['framework-tests']['steps'] if x.get('name')=='Validate invocation')
         self.assertIn('git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD',invocation['run'])
         workflow=yaml.load((ROOT/'.github/workflows/build-release.yml').read_text(),Loader=yaml.BaseLoader)

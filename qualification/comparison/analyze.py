@@ -56,6 +56,14 @@ def elf_info(path):
             'fortify_symbols':sorted(x for x in undefined if re.fullmatch(r'__\w+_chk(?:@.*)?',x))}
 
 
+def java_api_target(name):
+    return name == 'stage-client/guacamole.war' or name.startswith('stage-client/extensions/guacamole-')
+
+
+def guacamole_nested(name):
+    return name.rsplit('/', 1)[-1].startswith('guacamole-')
+
+
 def archive_index(path):
     # Structural WAR/JAR contract; not a Java API or behavioral equivalence claim.
     with zipfile.ZipFile(path) as z:
@@ -83,7 +91,8 @@ def scan(root):
             elif name.startswith('stage-native/usr/local/include/') and name.endswith('.h'):headers[name]=item['sha256']
         if name.startswith('stage-client/') and path.suffix in ('.war','.jar'):
             archives[name]=archive_index(path)
-            archives[name]['api']=java_api.archive_api(path)
+            if java_api_target(name):
+                archives[name]['api']=java_api.archive_api(path, guacamole_nested)
     expected_libraries={LIBDIR+name+'.so.'+version for name,version in LIBRARIES.items()} | {p for p in CORE_FILES if p.startswith('stage-native/') and p.endswith('.so')}
     require(set(NATIVE_EXECUTABLES)<=elf.keys() and expected_libraries<=elf.keys(), 'Expected native ELF missing')
     require(all(elf[p]['type']=='EXEC' or (elf[p]['type']=='DYN' and elf[p]['pie']) for p in NATIVE_EXECUTABLES), 'Invalid native executable ELF type')

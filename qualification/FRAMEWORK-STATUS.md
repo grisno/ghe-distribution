@@ -50,10 +50,14 @@ Do not promote partial controls to PASS based on fixtures, historic test counts,
   baseline build. Browser identities are not available from the aggregate log.
 - Static inspection requires all expected native ELF executables/libraries and
   a nonempty WAR class inventory. The bounded Java metadata parser inspects
-  classes inside the outer WAR/JAR and first-level nested JARs, detects changed
-  method/field descriptors, visibility, inheritance, generics signatures and
-  declared exceptions/constant values. It is conservative; it does not prove
-  Java source compatibility, annotations, runtime behavior or complete ABI.
+  the deployable Guacamole WAR and `guacamole-*` extension artifacts, including
+  nested Guacamole JARs under an explicit depth/entry/byte budget. Third-party
+  archives remain structurally inventoried and are covered by dependency/hash
+  equality instead of being promoted into GHE's public Java API surface. The
+  parser detects changed method/field descriptors, visibility, inheritance,
+  generics signatures and declared exceptions/constant values. It is
+  conservative; it does not prove Java source compatibility, annotations,
+  runtime behavior or complete ABI.
 - Added `LAB-ACCEPTANCE.md` and an offline verifier for independently signed lab
   observations, bound to the exact pair, distribution SHA, candidate artifact,
   workload/environment and trusted policy. All 14 control groups have a fixed
@@ -88,4 +92,8 @@ The local R5 audit executes 183 tests with 1,592/1,592 production Python stateme
 
 The first real Debian 13 feature-branch run exposed three environment-sensitive defects which local fixtures could not prove: Git ownership protection in the standalone workflow, a coverage.py 7.6 branch arc in the feature-mode client-test comparator, and missing Debian runtime/build utilities. The standalone checkout validation now uses only a command-scoped `safe.directory` exception; no persistent/global Git safety setting is changed. The feature-mode regression suite exercises both the browser-count short-circuit and suite-subset rejection paths so the Debian 13 coverage gate remains exact rather than lowering the threshold.
 
-The reviewed build contract now installs `gettext-base`, because upstream Guacamole's license-generation phase invokes `envsubst`. The isolated pair bootstrap additionally installs `libclang-rt-dev`, providing the compiler-rt sanitizer runtimes required by the ASan/UBSan parser probe on Debian 13. The contract, workflow digest, step digest and pair binding were regenerated together and validated by the contract tests. These are build/qualification environment corrections only; no Guacamole client/server source or hardening patch is introduced.
+The reviewed build contract now installs `gettext-base`, because upstream Guacamole's license-generation phase invokes `envsubst`. The isolated pair bootstrap additionally installs `libclang-rt-dev`, providing the compiler-rt sanitizer runtimes required by the ASan/UBSan parser probe on Debian 13. The standalone framework job installs `build-essential` rather than a bare compiler because its ELF integration fixtures require the glibc development startup objects as well as GCC/binutils. The Debian 13 coverage regression also exercises the successful feature-equivalence path so the generator is exhausted and the coverage.py 7.6 exit arc is measured. The contract, workflow digest, step digest and pair binding were regenerated together and validated by the contract tests. These are build/qualification environment corrections only; no Guacamole client/server source or hardening patch is introduced.
+
+Local transient Python bytecode, coverage databases and qualification work/output directories are ignored by Git so repeated audits cannot accidentally enter a source tree or evidence package.
+
+The second real feature-branch run confirmed both isolated pair producers PASS, including complete client/server builds, native suites, sanitizer probe execution and sealed artifact upload. The independent consumer then exposed a real packaging topology absent from the synthetic fixtures: several Guacamole extension JARs embed another Guacamole JAR which itself carries dependency JARs. The Java scanner now treats only deployable Guacamole artifacts as the GHE API surface, follows nested `guacamole-*` JARs with an explicit maximum depth of two, and continues to inventory all third-party archives structurally. A third nested level is rejected. Replaying the two real run artifacts locally yields identical static/ABI structure with no structural regressions; nondeterministic build bytes remain reported separately as `stage_changed` rather than being misrepresented as API equivalence.

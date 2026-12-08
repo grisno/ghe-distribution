@@ -14,6 +14,7 @@ MAX_ARCHIVE = 512 * 1024**2
 MAX_TOTAL = 2 * 1024**3
 MAX_ENTRIES = 50_000
 MAX_API_BYTES = 64 * 1024**2
+MAX_NESTING = 2
 PUBLIC_PROTECTED = 0x0005
 
 
@@ -115,8 +116,8 @@ def class_api(data):
             'methods': methods, 'attributes': attrs}
 
 
-def archive_api(path):
-    """Scan outer WAR/JAR and first-level nested JARs with shared byte budget."""
+def archive_api(path, include_nested=None):
+    """Scan an archive with bounded nesting and an optional nested-JAR policy."""
     result = {}
     entries = total = api_bytes = 0
 
@@ -140,7 +141,9 @@ def archive_api(path):
                 require(api_bytes<=MAX_API_BYTES, 'Java API inventory budget exceeded')
                 result[prefix+name] = api
             elif name.endswith('.jar'):
-                require(depth == 0 and member.file_size <= MAX_ARCHIVE, 'Unsupported nested Java archive')
+                if include_nested is not None and not include_nested(name):
+                    continue
+                require(depth < MAX_NESTING and member.file_size <= MAX_ARCHIVE, 'Unsupported nested Java archive')
                 with zipfile.ZipFile(io.BytesIO(archive.read(member))) as nested:
                     visit(nested, prefix+name+'!/', depth+1)
     with zipfile.ZipFile(path) as archive:

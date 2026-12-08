@@ -73,6 +73,13 @@ class CliTests(unittest.TestCase):
 
 
 class StaticPaths(unittest.TestCase):
+    def test_java_api_scope_policy(self):
+        self.assertTrue(analyze.java_api_target('stage-client/guacamole.war'))
+        self.assertTrue(analyze.java_api_target('stage-client/extensions/guacamole-auth-ldap-1.6.1.jar'))
+        self.assertFalse(analyze.java_api_target('stage-client/extensions/guava.jar'))
+        self.assertTrue(analyze.guacamole_nested('WEB-INF/lib/guacamole-ext-1.6.1.jar'))
+        self.assertFalse(analyze.guacamole_nested('WEB-INF/lib/guava.jar'))
+
     def test_added_symbols_archives_and_missing_flags(self):
         old={'type':'DYN','soname':[],'needed':[],'rpath':[],'exports':{},'fortify_symbols':[],'nx':True,'relro':True,'bind_now':True,'pie':False,'stack_protector':True,'no_wx_load':True,'no_textrel':True}
         b={'elf':{'base':old},'archives':{'obsolete.jar':{'classes':[],'entries':[]}},'headers':{},'stage':{}}
