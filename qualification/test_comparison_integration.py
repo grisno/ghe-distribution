@@ -19,6 +19,24 @@ ROOT=fixtures.ROOT
 from test_evidence import write
 
 
+class ToolchainNormalizationTests(unittest.TestCase):
+    def test_firefox_warning_pid_is_not_toolchain_identity(self):
+        warning='Sandbox: CanCreateUserNamespace() clone() failure: EPERM'
+        baseline=f'OS version: 7.0.0-1020-azure\n[9111] {warning}\nMozilla Firefox 153.8.0esr\n'
+        candidate=baseline.replace('[9111]', '[9112]')
+        normalized=analyze.normalize_toolchain_text(baseline)
+        self.assertIn('[pid] '+warning, normalized)
+        self.assertEqual(normalized, analyze.normalize_toolchain_text(candidate))
+        for changed in (
+            candidate.replace('153.8.0esr','153.9.0esr'),
+            candidate.replace('EPERM','EACCES'),
+            candidate.replace(f'[9112] {warning}\n',''),
+            candidate.replace('7.0.0-1020-azure','7.0.0-1021-azure'),
+        ):
+            with self.subTest(changed=changed):
+                self.assertNotEqual(normalized, analyze.normalize_toolchain_text(changed))
+
+
 @unittest.skipUnless(all(shutil.which(x) for x in ('gcc','javac','readelf')), 'Local compiler/toolchain required')
 class PairIntegration(unittest.TestCase):
     def setUp(self):

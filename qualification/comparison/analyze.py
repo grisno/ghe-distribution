@@ -150,6 +150,13 @@ def compare(base,candidate):
             'stage_added':stage_added,'stage_changed':stage_changed}
 
 
+def normalize_toolchain_text(text):
+    """Preserve diagnostics; normalize the volatile PID of one observed Firefox warning."""
+    text=re.sub(r'\x1b\[[0-9;]*m','',text)
+    text=re.sub(r'^\[[0-9]+\](?= Sandbox: CanCreateUserNamespace\(\) clone\(\) failure: EPERM$)', '[pid]', text, flags=re.M)
+    return '\n'.join(x for x in text.splitlines() if not x.startswith(('build_user=','build_uid=','build_gid=')))
+
+
 def run(repo,downloads,output):
     require(os.environ.get('GITHUB_JOB')=='compare-pair','Unexpected verifier job')
     pair,_,_,_,validated=runner.inputs(repo)
@@ -161,10 +168,9 @@ def run(repo,downloads,output):
             scans[role]=scan(root/role)
         b,c=root/'baseline',root/'candidate'
         # Same installed OS packages, Maven dependency bytes, selected toolchain text
-        # except the nonsemantic build user/uid/gid and Maven ANSI/timing variations.
+        # Normalize nonsemantic build identity, ANSI formatting and the Firefox warning PID.
         def tool(path):
-            text=re.sub(r'\x1b\[[0-9;]*m','',read_text(path))
-            return '\n'.join(x for x in text.splitlines() if not x.startswith(('build_user=','build_uid=','build_gid=')))
+            return normalize_toolchain_text(read_text(path))
         files=('debian-packages.txt','architecture.txt','os-release.txt','native-toolchain.txt','client-toolchain.txt')
         differences=[name for name in files if tool(b/'evidence'/name)!=tool(c/'evidence'/name)]
         if load(b/'maven-dependencies.json')!=load(c/'maven-dependencies.json'):differences.append('maven-dependencies.json')
