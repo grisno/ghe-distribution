@@ -61,7 +61,7 @@ def validate(root,items,context):
     for suite,count in zip(SUITES,EXPECTED_COUNTS):
         name='sources/server/src/'+suite+'.trs'
         actual=suites.get(name,0)
-        require(actual>=count if context['mode']=='feature' and context['role']=='candidate' else actual==count,'Missing/changed required native suite: '+name)
+        require(actual>=count if context['mode'] in ('feature','patch') and context['role']=='candidate' else actual==count,'Missing/changed required native suite: '+name)
     if context['role']=='baseline' or context['mode']=='self-check':
         require(len(suites)==len(SUITES),'Unexpected baseline suite inventory')
     return suites,client_result

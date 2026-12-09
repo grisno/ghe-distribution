@@ -1,0 +1,40 @@
+{
+  "baseline": {
+    "client": {
+      "branch": "ghe/staging/1.6.1",
+      "commit": "84a1acea9f99f849d7e6ad95a3218d385b36c55a",
+      "repository": "grisno/guacamole-client",
+      "tree": "68e05aa1e0665b89045e0fc2f3960c1ae5162409"
+    },
+    "server": {
+      "branch": "ghe/staging/1.6.1",
+      "commit": "59fa92bfc8bd6df4f0392fe99dfc78b0a0457cc7",
+      "repository": "grisno/guacamole-server",
+      "tree": "d2d9ae6db2e56f927614d3f6b5a3c158d354cb1b"
+    }
+  },
+  "baseline_version": "1.6.1",
+  "build_contract": "df7def15cf9f13eae47925e8900890a9d522733ad4a5ef4470f77672e21d70e8",
+  "candidate": {
+    "client": {
+      "branch": "ghe/staging/1.6.1",
+      "commit": "84a1acea9f99f849d7e6ad95a3218d385b36c55a",
+      "repository": "grisno/guacamole-client",
+      "tree": "68e05aa1e0665b89045e0fc2f3960c1ae5162409"
+    },
+    "server": {
+      "branch": "ghe/staging/1.6.1",
+      "commit": "59fa92bfc8bd6df4f0392fe99dfc78b0a0457cc7",
+      "repository": "grisno/guacamole-server",
+      "tree": "d2d9ae6db2e56f927614d3f6b5a3c158d354cb1b"
+    }
+  },
+  "mode": "self-check",
+  "schema": 1,
+  "target": {
+    "architecture": "amd64",
+    "guacamole_version": "1.6.1",
+    "os": "debian",
+    "os_version": "13"
+  }
+}

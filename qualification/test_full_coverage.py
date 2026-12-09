@@ -48,6 +48,8 @@ class CliTests(unittest.TestCase):
         policy=ROOT/'qualification/policies/controls.json'
         report={'schema':1,'release_status':'NOT_QUALIFIED','mode':'feature','status':'PASS','verified_roles':{x:{'integrity':'PASS'} for x in ('baseline','candidate')},'parser_equal':True,'client_tests_equal':True,'dependency_differences':[],'delta':{k:[] for k in ('elf_removed','abi_changes','elf_hardening_regressions','java_structure_changes','header_changes','stage_removed','stage_metadata_changed','stage_added','elf_added','symbols_added','java_structure_added')}}
         report['delta']['symbols_added']=['new-api']
+        decision=gate.assess(json.loads(policy.read_text()),{**report,'mode':'patch'})
+        self.assertEqual(decision['status'],'NOT_QUALIFIED')
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); rp=root/'report.json';write_json(rp,report)
             for i,extra in enumerate(([],['--report',str(rp)])):

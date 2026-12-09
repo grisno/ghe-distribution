@@ -13,7 +13,7 @@ def assess(policy, report):
     require(set(policy['profiles'])==set(PROFILES) and all(tuple(policy['profiles'][p]['required'])==ids for p,ids in PROFILES.items()),'Unexpected profile policy')
     statuses={c:{'status':'PENDING','scope':'No verified evidence for the complete control'} for c in ALL}
     if report is not None:
-        require(report['schema']==1 and report['release_status']=='NOT_QUALIFIED' and report['mode'] in ('self-check','feature') and report['status'] in ('PASS','FAIL'),'Unexpected comparison report')
+        require(report['schema']==1 and report['release_status']=='NOT_QUALIFIED' and report['mode'] in ('self-check','feature','patch') and report['status'] in ('PASS','FAIL'),'Unexpected comparison report')
         if report['status']=='PASS':
             require(set(report['verified_roles'])=={'baseline','candidate'} and all(x['integrity']=='PASS' for x in report['verified_roles'].values()),'Missing independent role verification')
             require(report['parser_equal'] is True and report.get('client_tests_equal') is True and not report['dependency_differences'],'Inconsistent comparison status')

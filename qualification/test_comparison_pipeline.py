@@ -167,7 +167,7 @@ class AnalyzeTests(unittest.TestCase):
 class RunnerTests(unittest.TestCase):
     def test_contract_and_workflows(self):
         pair,ref,contract,workflow,result=runner.inputs(ROOT)
-        self.assertEqual(result['mode'],'self-check')
+        self.assertEqual(result['mode'],'patch');self.assertEqual(set(result['changed']),{'server','client'})
         for path in (ROOT/'.github/workflows').glob('*.yml'):
             data=yaml.load(path.read_text(),Loader=yaml.BaseLoader)
             self.assertNotIn('pull_request',data['on']);self.assertIn('workflow_dispatch',data['on'])

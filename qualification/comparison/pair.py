@@ -154,7 +154,7 @@ def validate_pair_fields(pair, baseline, contract_id):
     require(type(pair["schema"]) is int and pair["schema"] == 1
             and pair["baseline_version"] == VERSION and pair["target"] == TARGET,
             "Unexpected build pair target")
-    require(pair["mode"] in ("self-check", "feature"), "Invalid pair mode")
+    require(pair["mode"] in ("self-check", "feature", "patch"), "Invalid pair mode")
     require(valid_hash(pair["build_contract"], SHA256)
             and pair["build_contract"] == contract_id, "Build contract binding mismatch")
     require(pair["baseline"] == baseline, "Baseline differs from immutable reference")
@@ -165,15 +165,19 @@ def validate_pair_fields(pair, baseline, contract_id):
         source_fields(source, component)
         if source == baseline[component]:
             continue
-        require(pair["mode"] == "feature", "Self-check must use the exact baseline")
-        require(FEATURE.fullmatch(source["branch"]) is not None,
-                "Modified component must use a versioned GHE feature branch")
+        require(pair["mode"] != "self-check", "Self-check must use the exact baseline")
+        if pair["mode"] == "patch":
+            require(source["branch"] == "ghe/patch", "Patch candidate must use ghe/patch")
+        else:
+            require(FEATURE.fullmatch(source["branch"]) is not None,
+                    "Modified component must use a versioned GHE feature branch")
         require(source["commit"] != baseline[component]["commit"]
                 and source["tree"] != baseline[component]["tree"],
                 "Modified component needs distinct immutable commit and tree")
         changed.append(component)
     require((pair["mode"] == "self-check" and not changed)
-            or (pair["mode"] == "feature" and bool(changed)), "Pair mode/source mismatch")
+            or (pair["mode"] == "feature" and bool(changed))
+            or (pair["mode"] == "patch" and len(changed) == len(COMPONENTS)), "Pair mode/source mismatch")
     return changed
 
 

@@ -96,7 +96,7 @@ def inspect(client,log):
 
 
 def equivalent(baseline,candidate,mode):
-    require(mode in ('self-check','feature'),'Invalid client comparison mode')
+    require(mode in ('self-check','feature','patch'),'Invalid client comparison mode')
     if mode=='self-check':return baseline==candidate
     return (candidate['browser_cases']>=baseline['browser_cases'] and
             all(set(map(tuple,rows))<=set(map(tuple,candidate['suites'].get(name,[]))) for name,rows in baseline['suites'].items()))

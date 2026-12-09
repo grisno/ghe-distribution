@@ -25,7 +25,7 @@ class PairContractTests(unittest.TestCase):
     def setUp(self):
         self.reference = json.loads(BASELINE.read_text())
         self.contract = json.loads((FOLDER / "build-contract.json").read_text())
-        self.pair = json.loads((FOLDER / "pair.json").read_text())
+        self.pair = json.loads((FOLDER / "pair-self-check.json").read_text())
         self.workflow = WORKFLOW.read_bytes()
         self.baseline = p.reference_sources(self.reference)
 
@@ -85,6 +85,29 @@ class PairContractTests(unittest.TestCase):
             pair["candidate"]["server"][key] = pair["baseline"]["server"][key]
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "distinct immutable"):
                 self.verify(pair=pair)
+
+    def test_patch_pair_and_branch_policy(self):
+        pair = json.loads((FOLDER / "pair.json").read_text())
+        result = self.verify(pair=pair)
+        self.assertEqual(result["mode"], "patch")
+        self.assertEqual(set(result["changed"]), {"server", "client"})
+        for component in ("server", "client"):
+            self.assertEqual(pair["candidate"][component]["branch"], "ghe/patch")
+        for branch in ("ghe/main", "ghe/feature/1.6.1/other"):
+            broken = copy.deepcopy(pair)
+            broken["candidate"]["server"]["branch"] = branch
+            with self.subTest(branch=branch), self.assertRaisesRegex(ValueError, "Patch candidate"):
+                self.verify(pair=broken)
+        for parts in (("server",), ("server", "client")):
+            broken = copy.deepcopy(pair)
+            for part in parts:
+                broken["candidate"][part] = copy.deepcopy(broken["baseline"][part])
+            with self.subTest(parts=parts), self.assertRaisesRegex(ValueError, "Pair mode/source mismatch"):
+                self.verify(pair=broken)
+        broken = copy.deepcopy(pair)
+        broken["mode"] = "feature"
+        with self.assertRaisesRegex(ValueError, "versioned GHE feature"):
+            self.verify(pair=broken)
 
     def test_descriptor_bad_schema_target_contract_and_modes(self):
         variants = [

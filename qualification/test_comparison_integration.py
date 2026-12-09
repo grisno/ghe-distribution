@@ -56,7 +56,13 @@ class PairIntegration(unittest.TestCase):
         items=inventory(self.root,('stage-native',))
         for stage,name in [('stage-native','native-files.sha256'),('stage-client','client-files.sha256')]:
             write(self.root/'evidence'/name,''.join(f"{m['sha256']}  work/{p}\n" for p,m in sorted(items.items()) if p.startswith(stage+'/') and m['type']=='file'))
-        self.pair_id=runner.inputs(ROOT)[-1]['pair_id'];self.contexts={role:{**fixture.context,'role':role,'pair_id':self.pair_id} for role in ('baseline','candidate')}
+        active,ref,contract,workflow,_=runner.inputs(ROOT)
+        from qualification.comparison.pair import validate_pair
+        pair=json.loads((ROOT/'qualification/comparison/pair-self-check.json').read_text())
+        validated=validate_pair(pair,ref,contract,workflow)
+        self.self_check_inputs=patch.object(runner,'inputs',return_value=(pair,ref,contract,workflow,validated))
+        self.self_check_inputs.start();self.addCleanup(self.self_check_inputs.stop)
+        self.pair_id=validated['pair_id'];self.contexts={role:{**fixture.context,'role':role,'pair_id':self.pair_id} for role in ('baseline','candidate')}
 
     def seal_pair(self,regress=False):
         downloads=self.parent/'downloads';downloads.mkdir()
