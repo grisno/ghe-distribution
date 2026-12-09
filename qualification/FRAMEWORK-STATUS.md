@@ -4,7 +4,7 @@
 
 Build and qualify Apache Guacamole from pinned GHE fork revisions for dynamic installations. Keep upstream source, its licenses and notices, and its normal behavior intact. The distribution repository orchestrates builds and tests; it does not apply hardening patches. The qualification framework is not a production deployment tool.
 
-This increment is a **local development candidate**, not a qualified release. The active CI workflows no longer use pull requests. The historical workflow snapshot in `comparison/reference-build.yml.txt` is inert contract input, not a workflow. Original upstream and fork source pins remain unchanged. The distribution release manifest and branch mapping remain unchanged. The comparison defaults to `self-check` (baseline against baseline).
+This increment is a **local development candidate**, not a qualified release. The active CI workflows no longer use pull requests. The historical workflow snapshot in `comparison/reference-build.yml.txt` is inert contract input, not a workflow. Original upstream and fork source pins remain unchanged. The distribution release manifest and branch mapping remain unchanged. The active comparison uses `patch`; the original `self-check` (baseline against baseline) is preserved as a test fixture.
 
 ## Explicit no-PR operation
 
@@ -17,10 +17,10 @@ For retries, repeat all jobs from the same commit; artifacts from different run 
 ## Implemented increments
 
 - Explicit SHA-bound baseline dispatch, with source identity and independent evidence transport verification.
-- Contract-bound pair selection, immutable server/client Git commits and trees, and distinct isolated producer jobs. Modified components must descend from the baseline and use versioned feature refs.
+- Contract-bound pair selection, immutable server/client Git commits and trees, and distinct isolated producer jobs. Modified components must descend from the baseline and use versioned feature refs or the explicit `ghe/patch` channel in patch mode.
 - Comparison of installed package versions, captured Maven dependency file hashes and selected toolchain identities; this is an equivalence check, not a fully locked dependency supply chain or vulnerability assessment.
 - Role-bound evidence sealed with inventory, modes, sizes, SHA-256, native stage checksums, symlink topology and native suite results. A separate read-only comparison job verifies role, SHA, run and attempt.
-- Static ELF dynamic-symbol/SONAME/NEEDED/RPATH comparison and relative hardening checks; exact header hashes; structural WAR/JAR entry comparison; removed staged paths, altered modes and link targets are rejected. Added structure is rejected in self-check mode. Byte-level stage differences are reported, not assumed to be functional regressions.
+- Static ELF dynamic-symbol/SONAME/NEEDED/RPATH comparison and relative hardening checks; exact header hashes with a byte- and source-bound review of the eight known patch deltas; structural WAR/JAR entry comparison; removed staged paths, altered modes and link targets are rejected. Added structure is rejected in self-check mode. Byte-level stage differences are reported, not assumed to be functional regressions.
 - Independent parser append probes using the real selected libguac source under ASan/UBSan, five deterministic shards of ten million cases per role. Hashes/counters are compared. Timing is descriptive only, because independent runners are not a controlled benchmark. The historical boundary exception is narrow in scope but the probe does not cover the full protocol or all parser lifecycle behavior.
 - Fail-closed release gate: scoped results may only be PARTIAL; missing evidence never approves a release. The gate is not yet a complete signed release authorization implementation.
 

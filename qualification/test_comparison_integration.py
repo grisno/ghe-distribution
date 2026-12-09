@@ -86,7 +86,7 @@ class PairIntegration(unittest.TestCase):
         self.self_check_inputs.start();self.addCleanup(self.self_check_inputs.stop)
         self.pair_id=validated['pair_id'];self.contexts={role:{**fixture.context,'role':role,'pair_id':self.pair_id} for role in ('baseline','candidate')}
 
-    def seal_pair(self,regress=False,toolchain_regress=False):
+    def seal_pair(self,regress=False,toolchain_regress=False,header_regress=False):
         downloads=self.parent/'downloads';downloads.mkdir()
         for role in ('baseline','candidate'):
             root=self.parent/role;shutil.copytree(self.root,root,symlinks=True)
@@ -94,6 +94,10 @@ class PairIntegration(unittest.TestCase):
             write(root/'effective-manifest.json',manifest);(root/'evidence/effective-manifest.json').write_bytes((root/'effective-manifest.json').read_bytes())
             if regress and role=='candidate':
                 path=root/'sources/client/test/target/surefire-reports/TEST-Demo.xml';path.write_text(path.read_text().replace('name="test"','name="changed"'))
+            if header_regress and role=='candidate':
+                write(root/'stage-native/usr/local/include/guacamole/demo.h','int api(long);\n')
+                items=inventory(root,('stage-native',))
+                write(root/'evidence/native-files.sha256',''.join(f"{m['sha256']}  work/{p}\n" for p,m in sorted(items.items()) if p.startswith('stage-native/') and m['type']=='file'))
             env=dict(self.f.env)
             if toolchain_regress and role=='candidate':
                 env['client-toolchain.txt']+='\nUnexpected toolchain version\n'
@@ -117,6 +121,16 @@ class PairIntegration(unittest.TestCase):
         with patch.dict(os.environ,{'GITHUB_JOB':'compare-pair'}), patch.object(runner,'ci_context',side_effect=lambda repo,role,env:self.contexts[role]):
             self.assertFalse(analyze.run(ROOT,downloads,out))
         self.assertEqual(json.loads(out.read_text())['dependency_differences'],['client-toolchain.txt'])
+
+    def test_unreviewed_header_rejected_in_sealed_pair(self):
+        downloads=self.seal_pair(header_regress=True);out=self.parent/'comparison.json'
+        with patch.dict(os.environ,{'GITHUB_JOB':'compare-pair'}), patch.object(runner,'ci_context',side_effect=lambda repo,role,env:self.contexts[role]):
+            self.assertFalse(analyze.run(ROOT,downloads,out))
+        delta=json.loads(out.read_text())['delta']
+        name='stage-native/usr/local/include/guacamole/demo.h'
+        self.assertEqual(delta['header_changes'],[name])
+        self.assertEqual(delta['header_unreviewed'],[name])
+        self.assertNotEqual(*delta['header_digests'][name])
 
     def test_non_elf_required_file_rejected(self):
         write(self.root/NATIVE_EXECUTABLES[0],'not an executable')
