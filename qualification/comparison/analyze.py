@@ -157,6 +157,22 @@ def normalize_toolchain_text(text):
     return '\n'.join(x for x in text.splitlines() if not x.startswith(('build_user=','build_uid=','build_gid=')))
 
 
+def client_toolchain_identity(text):
+    """Separate the observed Maven host kernel build/flavor from tool identity.
+
+    Retain the kernel release base, OS, architecture, family and diagnostics.
+    Only a single exact Linux amd64 Maven OS line is eligible for normalization.
+    Unknown or ambiguous formats remain strict. Raw host versions are reported.
+    """
+    normalized=normalize_toolchain_text(text)
+    pattern=re.compile(r'^OS name: "linux", version: "([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+-(?:aws|azure))", arch: "amd64", family: "unix"$',re.M)
+    matches=list(pattern.finditer(normalized))
+    versions=[match.group(1)+'-'+match.group(2) for match in matches]
+    if len(matches)==1:
+        normalized=pattern.sub(r'OS name: "linux", version: "\1-[runner-build]", arch: "amd64", family: "unix"',normalized)
+    return normalized,versions
+
+
 def run(repo,downloads,output):
     require(os.environ.get('GITHUB_JOB')=='compare-pair','Unexpected verifier job')
     pair,_,_,_,validated=runner.inputs(repo)
@@ -171,12 +187,18 @@ def run(repo,downloads,output):
         # Normalize nonsemantic build identity, ANSI formatting and the Firefox warning PID.
         def tool(path):
             return normalize_toolchain_text(read_text(path))
-        files=('debian-packages.txt','architecture.txt','os-release.txt','native-toolchain.txt','client-toolchain.txt')
+        files=('debian-packages.txt','architecture.txt','os-release.txt','native-toolchain.txt')
         differences=[name for name in files if tool(b/'evidence'/name)!=tool(c/'evidence'/name)]
+        base_client,base_kernel=client_toolchain_identity(read_text(b/'evidence/client-toolchain.txt'))
+        candidate_client,candidate_kernel=client_toolchain_identity(read_text(c/'evidence/client-toolchain.txt'))
+        if base_client!=candidate_client:differences.append('client-toolchain.txt')
         if load(b/'maven-dependencies.json')!=load(c/'maven-dependencies.json'):differences.append('maven-dependencies.json')
         delta=compare(scans['baseline'],scans['candidate'])
+        delta['header_digests']={name:[scans['baseline']['headers'].get(name),scans['candidate']['headers'].get(name)]
+                                 for name in delta['header_changes']}
+        delta['header_unreviewed']=gate.unreviewed_headers(pair['mode'],contexts,delta)
         # Binary hashes may differ for non-reproducible outputs; do not imply equivalence.
-        structural_regressions=any(delta[k] for k in ('elf_removed','abi_changes','elf_hardening_regressions','java_structure_changes','header_changes','stage_removed','stage_metadata_changed'))
+        structural_regressions=any(delta[k] for k in ('elf_removed','abi_changes','elf_hardening_regressions','java_structure_changes','header_unreviewed','stage_removed','stage_metadata_changed'))
         self_mismatch=pair['mode']=='self-check' and (any(delta[k] for k in ('stage_added','elf_added','symbols_added','java_structure_added')) or results['baseline']['suites']!=results['candidate']['suites'])
         baseline_probe=load(b/'evidence/parser-probe.json');candidate_probe=load(c/'evidence/parser-probe.json')
         client_equal=client_tests.equivalent(results['baseline']['client_tests'],results['candidate']['client_tests'],pair['mode'])
@@ -186,7 +208,7 @@ def run(repo,downloads,output):
         report={'schema':1,'pair_id':validated['pair_id'],'mode':pair['mode'],'status':status,
                 'scope':'Role integrity, toolchain/dependency equivalence, parser differential and static ABI/ELF/archive regression only',
                 'release_status':'NOT_QUALIFIED','contexts':contexts,'verified_roles':results,
-                'dependency_differences':differences,'delta':delta,'parser_equal':parser_equal,'client_tests_equal':client_equal,'parser_timing':timing,
+                'dependency_differences':differences,'runner_kernel':{'baseline':base_kernel,'candidate':candidate_kernel,'scope':'host build/flavor telemetry; not runtime equivalence'},'delta':delta,'parser_equal':parser_equal,'client_tests_equal':client_equal,'parser_timing':timing,
                 'unqualified':['full_behavioral_differential','full_memory_safety','full_abi_api','runtime','protocols','performance','dependency_vulnerabilities','signed_provenance','release_gate']}
         report['release_gate']=gate.assess(load(repo/'qualification/policies/controls.json'),report)
         sealed.write(output,report)

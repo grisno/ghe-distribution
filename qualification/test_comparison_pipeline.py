@@ -233,6 +233,33 @@ class GateTests(unittest.TestCase):
         decision=gate.assess(self.policy,report);self.assertEqual(decision['status'],'NOT_QUALIFIED');self.assertEqual(decision['controls']['QUAL-004']['status'],'PARTIAL');self.assertEqual(decision['controls']['QUAL-010']['status'],'PENDING')
         report['parser_equal']=False
         with self.assertRaises(ValueError):gate.assess(self.policy,report)
+    def test_exact_patch_header_review(self):
+        pair=runner.inputs(ROOT)[0]
+        contexts={role:{'server':pair[role]['server']} for role in ('baseline','candidate')}
+        self.assertEqual({role:c['server'] for role,c in contexts.items()},gate.REVIEWED_PATCH_SOURCES)
+        names=sorted(gate.REVIEWED_PATCH_HEADERS)
+        digests=copy.deepcopy(gate.REVIEWED_PATCH_HEADERS)
+        delta={k:[] for k in ('elf_removed','abi_changes','elf_hardening_regressions','java_structure_changes','stage_removed','stage_metadata_changed','stage_added','elf_added','symbols_added','java_structure_added')}
+        delta.update(header_changes=names,header_digests=digests)
+        report={'schema':1,'release_status':'NOT_QUALIFIED','mode':'patch','status':'PASS','contexts':contexts,
+                'verified_roles':{x:{'integrity':'PASS'} for x in ('baseline','candidate')},
+                'parser_equal':True,'client_tests_equal':True,'dependency_differences':[],'delta':delta}
+        self.assertEqual(gate.unreviewed_headers('patch',contexts,delta),[])
+        self.assertEqual(gate.assess(self.policy,report)['status'],'NOT_QUALIFIED')
+        for mode,ctx in [('feature',contexts),('self-check',contexts),('patch',{}),
+                         ('patch',{'baseline':contexts['baseline'],'candidate':{'server':{'commit':'f'*40}}})]:
+            with self.subTest(mode=mode,ctx=ctx):
+                self.assertEqual(gate.unreviewed_headers(mode,ctx,delta),names)
+        for replacement in ([None,digests[names[0]][1]],[digests[names[0]][0],None],['f'*64,digests[names[0]][1]],[digests[names[0]][0],'f'*64]):
+            broken=copy.deepcopy(report);broken['delta']['header_digests'][names[0]]=replacement
+            broken['delta']['header_unreviewed']=[]
+            with self.subTest(replacement=replacement),self.assertRaisesRegex(ValueError,'Unreviewed header'):
+                gate.assess(self.policy,broken)
+        broken=copy.deepcopy(report);broken['delta']['header_changes'].append('other.h')
+        with self.assertRaisesRegex(ValueError,'Unreviewed header'):gate.assess(self.policy,broken)
+        broken=copy.deepcopy(report);del broken['delta']['header_digests']
+        with self.assertRaisesRegex(ValueError,'Unreviewed header'):gate.assess(self.policy,broken)
+
     def test_invalid_policy_rejected(self):
         self.policy['profiles']['release_l4']['required'].pop()
         with self.assertRaises(ValueError):gate.assess(self.policy,None)

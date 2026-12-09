@@ -37,6 +37,28 @@ class ToolchainNormalizationTests(unittest.TestCase):
                 self.assertNotEqual(normalized, analyze.normalize_toolchain_text(changed))
 
 
+class RunnerKernelTests(unittest.TestCase):
+    def test_only_single_known_maven_host_build_is_observational(self):
+        baseline='Apache Maven 3.9.9\nOS name: "linux", version: "7.0.0-1018-aws", arch: "amd64", family: "unix"\nMozilla Firefox 153.8.0esr\n'
+        candidate=baseline.replace('1018-aws','1020-azure')
+        identity,versions=analyze.client_toolchain_identity(baseline)
+        self.assertEqual(versions,['7.0.0-1018-aws'])
+        self.assertEqual(analyze.client_toolchain_identity(candidate),(identity,['7.0.0-1020-azure']))
+        for changed in (
+            candidate.replace('7.0.0','7.0.1'),
+            candidate.replace('1020-azure','1020-other'),
+            candidate.replace('amd64','arm64'),
+            candidate.replace('linux','windows'),
+            candidate.replace('unix','other'),
+            candidate.replace('3.9.9','3.9.10'),
+            candidate.replace('153.8.0esr','153.9.0esr'),
+            candidate+candidate.splitlines()[1]+'\n',
+            candidate.replace(candidate.splitlines()[1]+'\n',''),
+        ):
+            with self.subTest(changed=changed):
+                self.assertNotEqual(analyze.client_toolchain_identity(changed)[0],identity)
+
+
 @unittest.skipUnless(all(shutil.which(x) for x in ('gcc','javac','readelf')), 'Local compiler/toolchain required')
 class PairIntegration(unittest.TestCase):
     def setUp(self):
@@ -64,7 +86,7 @@ class PairIntegration(unittest.TestCase):
         self.self_check_inputs.start();self.addCleanup(self.self_check_inputs.stop)
         self.pair_id=validated['pair_id'];self.contexts={role:{**fixture.context,'role':role,'pair_id':self.pair_id} for role in ('baseline','candidate')}
 
-    def seal_pair(self,regress=False):
+    def seal_pair(self,regress=False,toolchain_regress=False):
         downloads=self.parent/'downloads';downloads.mkdir()
         for role in ('baseline','candidate'):
             root=self.parent/role;shutil.copytree(self.root,root,symlinks=True)
@@ -72,7 +94,10 @@ class PairIntegration(unittest.TestCase):
             write(root/'effective-manifest.json',manifest);(root/'evidence/effective-manifest.json').write_bytes((root/'effective-manifest.json').read_bytes())
             if regress and role=='candidate':
                 path=root/'sources/client/test/target/surefire-reports/TEST-Demo.xml';path.write_text(path.read_text().replace('name="test"','name="changed"'))
-            sealed.collect(root,downloads/role,self.contexts[role],self.f.env,self.f.maven)
+            env=dict(self.f.env)
+            if toolchain_regress and role=='candidate':
+                env['client-toolchain.txt']+='\nUnexpected toolchain version\n'
+            sealed.collect(root,downloads/role,self.contexts[role],env,self.f.maven)
         return downloads
 
     def test_pair_self_check_real_tools_and_sealed_transport(self):
@@ -86,6 +111,12 @@ class PairIntegration(unittest.TestCase):
         with patch.dict(os.environ,{'GITHUB_JOB':'compare-pair'}), patch.object(runner,'ci_context',side_effect=lambda repo,role,env:self.contexts[role]):
             self.assertFalse(analyze.run(ROOT,downloads,out))
         self.assertFalse(json.loads(out.read_text())['client_tests_equal'])
+
+    def test_changed_toolchain_rejected(self):
+        downloads=self.seal_pair(toolchain_regress=True);out=self.parent/'comparison.json'
+        with patch.dict(os.environ,{'GITHUB_JOB':'compare-pair'}), patch.object(runner,'ci_context',side_effect=lambda repo,role,env:self.contexts[role]):
+            self.assertFalse(analyze.run(ROOT,downloads,out))
+        self.assertEqual(json.loads(out.read_text())['dependency_differences'],['client-toolchain.txt'])
 
     def test_non_elf_required_file_rejected(self):
         write(self.root/NATIVE_EXECUTABLES[0],'not an executable')
