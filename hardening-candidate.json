@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "product": "Guacamole Hardening Edition",
+  "release": "ghe-hardening-0017",
+  "channel": "hardening",
+  "qualification_status": "NOT_QUALIFIED",
+  "target": {
+    "guacamole_version": "1.6.1",
+    "os": "debian",
+    "os_version": "13",
+    "architecture": "amd64"
+  },
+  "server": {
+    "repository": "grisno/guacamole-server",
+    "branch": "ghe/patch-0017",
+    "commit": "b8c8c07af2e3332903647012a6e311267a094eb9",
+    "tree": "01fbadf317c99ab1f5cc53ef81ddbef81fa3986f"
+  },
+  "client": {
+    "repository": "grisno/guacamole-client",
+    "branch": "ghe/patch",
+    "commit": "8b203bcb9c0afcab3c9488fbc4a93c0c7daddca8",
+    "tree": "18fbf76c4d5fc0eb9b2c8e95c19334acb2cc04a8"
+  }
+}
