@@ -98,10 +98,10 @@ class PairIntegration(unittest.TestCase):
                 write(root/'stage-native/usr/local/include/guacamole/demo.h','int api(long);\n')
                 items=inventory(root,('stage-native',))
                 write(root/'evidence/native-files.sha256',''.join(f"{m['sha256']}  work/{p}\n" for p,m in sorted(items.items()) if p.startswith('stage-native/') and m['type']=='file'))
-            env=dict(self.f.env)
             if toolchain_regress and role=='candidate':
-                env['client-toolchain.txt']+='\nUnexpected toolchain version\n'
-            sealed.collect(root,downloads/role,self.contexts[role],env,self.f.maven)
+                path=root/'evidence/client-toolchain.txt'
+                path.write_text(path.read_text().replace('Apache Maven 3.9.9','Apache Maven 3.9.10'))
+            sealed.collect(root,downloads/role,self.contexts[role],self.f.env,self.f.maven)
         return downloads
 
     def test_pair_self_check_real_tools_and_sealed_transport(self):
