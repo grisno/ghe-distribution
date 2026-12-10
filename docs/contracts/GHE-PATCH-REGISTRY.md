@@ -1,0 +1,59 @@
+# GHE Patch Registry
+
+GHE Security Architecture v1.0 | 2026-12-10  
+Status: architecture baseline; implementation and qualification tracked separately.
+
+MUST denotes a mandatory contract requirement. Pending implementation choices do not weaken these requirements. See [release model](../RELEASE-MODEL.md).
+
+## Branch contract
+
+Source repositories maintain independent cumulative patch sequences. Global numeric identifiers are unique across client/server; a patch inherits the preceding accepted change in its own repository, not a commit from another repository. Cross-repository dependencies are explicitly pinned by distribution. Preserve existing branch identities; revisions use -r2, -r3, etc. Do not force-push, renumber or silently repurpose an existing patch. No pull request or stable branch promotion is required to register a candidate.
+
+## Existing candidates
+
+Branch heads checked on 2026-12-10. These identities are not qualification results or proof of equivalence to any historical archive.
+
+Server baseline ghe/patch: `d1aa494679c01cb34ed9bcb7e14c449c83447624`.
+Client baseline ghe/patch: `8b203bcb9c0afcab3c9488fbc4a93c0c7daddca8`.
+
+| ID | Repository | Purpose | Commit | Status |
+|---|---|---|---|---|
+| 0001 | server | Parser checked length | `f33c7e4a9436e3c676a7313bb53d7148bd01bd45` | CANDIDATE |
+| 0002 | server | Parser UTF-8 | `a27fbaa150e6b5195d99329540bdde8b3e624466` | CANDIDATE |
+| 0003 | server | guacd TLS policy | `3cf04b4480839021ea9fdf29313068f1807550c8` | CANDIDATE |
+| 0004 | server | Parser cleanup | `796f72ec0cf0097d25be0fa9496a2c5b3688ea71` | CANDIDATE |
+| 0005 | server | Parser element boundary | `c52b0f5cabc99a88ece9a929b197326e3aa5b8ad` | CANDIDATE |
+| 0006 | server | Parser resume/retire | `51afbbe6681a68a8fc2c23e7cedffd0d6292601f` | CANDIDATE |
+| 0007 | server | Relay buffer cleanup | `43b24ee2f53abdf6d2f81389ff73956a3d0c6ff4` | CANDIDATE |
+| 0008 | server | Owned sensitive memory | `d153ebccedc103104c9101e78544d744e874f7eb` | CANDIDATE |
+| 0009 | server | RDP settings cleanup | `b72ae87f8bd50d974a82e2d719a7b71a92ea8512` | CANDIDATE |
+| 0010 | server | SSH settings cleanup | `abaa480bd343d4ec03e9c305d2ca05ee547803d3` | CANDIDATE |
+| 0011 | server | VNC settings cleanup | `7269c4c6c44a243fd3f47958bb7531b1b450aef4` | CANDIDATE |
+| 0012 | server | Telnet settings cleanup | `0b59b11dc00d383ab6554e7be7f862e2a1474df6` | CANDIDATE |
+| 0013 | server | Kubernetes settings cleanup | `5a07b9f557b48cb52b6dffbf20baec6dc7f5fc6b` | CANDIDATE |
+| 0014 | server | RDP credential replacement | `5001bf91a3d8b49cc701d3afe3c91b353c09add0` | CANDIDATE |
+| 0015 | server | VNC credential replacement | `69ac65a70889bc98c81b5043ec3028990931fd24` | CANDIDATE |
+| 0016 | server | SSH user cleanup | `f309e14d9cb77864717684969d6c7b16c03b54c4` | CANDIDATE |
+| 0017 | server | SSH key cleanup | `b8c8c07af2e3332903647012a6e311267a094eb9` | CANDIDATE |
+| 0018 | client | Explicit AngularJS no-unsafe-eval prototype | `691d25ca7a1b71eb55170f14eed1bc874d5f6118` | CANDIDATE (held) |
+
+Each branch is ghe/patch-NNNN in its respective repository. Server 0017 is cumulative. Client 0018 is held because unconditional CSP mode does not meet the configurable architecture; preserve it as evidence, do not promote it. The next client revision 0018-r2 should start from the verified client baseline and implement configuration-driven initialization; supersession is recorded only after verification.
+
+Distribution hardening candidate: `b884a9229900e8b27ba61e089962b124544018a0`, build run [48429948500](https://github.com/grisno/ghe-distribution/actions/runs/48429948500). Build evidence is not full qualification. Qualification framework reference: `310c6a21050c41a56a837cb5ed5ba9f24fa64627`. No deployment or production acceptance is asserted.
+
+## Next increments (proposed allocation)
+
+| ID | Scope | Dependency |
+|---|---|---|
+| 0018-r2 | CSP configuration and frontend bootstrap | Client baseline |
+| 0019 | AngularJS/MessageFormat CSP compatibility | 0018-r2 |
+| 0020 | CSP response policy and report-only | 0019 |
+| 0021 | Remaining initial HTTP headers | 0020 |
+| 0022 | Global source access and trusted proxy resolution | Verified client line |
+| 0023 | User/group and connection/group source policy | 0022 |
+| 0024 | Policy administration and persistence | 0023 |
+| 0025+ | Remaining HTTP, XSS and access controls | Relevant qualified dependencies |
+
+Allocation is a planning sequence, not a requirement to bundle multiple unrelated changes. Split before committing if a scope cannot be independently reviewed. Additional controls retain their HTTP/ACCESS IDs independent of patch numbers.
+
+Each new registry entry records repository, parent, commit/tree, control IDs, expected files, dependency pins, evidence location and acceptance status. See [qualification](GHE-QUALIFICATION.md).
