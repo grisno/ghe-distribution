@@ -57,3 +57,7 @@ Distribution hardening candidate: `b884a9229900e8b27ba61e089962b124544018a0`, bu
 Allocation is a planning sequence, not a requirement to bundle multiple unrelated changes. Split before committing if a scope cannot be independently reviewed. Additional controls retain their HTTP/ACCESS IDs independent of patch numbers.
 
 Each new registry entry records repository, parent, commit/tree, control IDs, expected files, dependency pins, evidence location and acceptance status. See [qualification](GHE-QUALIFICATION.md).
+
+## Candidate update — 2026-12-10
+
+Client branch `ghe/patch-0018-r2`: commit `05eff5faee5e9a3d79dcebe6e2970416b3bc268c`, tree `1a6d5a4b9048c10d58c3bf26f14cefd901212f92`, parent `8b203bcb9c0afcab3c9488fbc4a93c0c7daddca8`. HTTP-001, CANDIDATE. Implements startup validation of the five initial boolean settings and script/style CSP Report-Only on the existing index.html filter; no frontend change, strict enforcement explicitly rejected. Four JUnit test methods added; build, test execution and deployed behavior NOT_RUN. Configuration disabled by default. This is the first configuration/observation increment, not a complete implementation of 0018-r2 or HTTP-001. AngularJS and MessageFormat integration, additional CSP directives, root/welcome mapping verification and qualification remain pending. See [candidate documentation](https://github.com/grisno/guacamole-client/blob/05eff5faee5e9a3d79dcebe6e2970416b3bc268c/docs/GHE-CSP-0018-r2.md).
